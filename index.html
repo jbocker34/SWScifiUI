@@ -1,0 +1,2856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Star Wars UI Builder</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --primary: #00ffcc;
+  --accent: #ff4444;
+  --bg: #000000;
+}
+
+body {
+  background: #000;
+  color: var(--primary);
+  font-family: 'Courier New', monospace;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  user-select: none;
+}
+
+#starfield {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+#scanlines {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.07) 2px,
+    rgba(0,0,0,0.07) 4px
+  );
+  z-index: 100;
+}
+
+#app {
+  display: flex;
+  width: 100%;
+  height: 100vh;
+  position: relative;
+  z-index: 1;
+}
+
+/* ── CONTROLS PANEL ── */
+#controls {
+  width: 260px;
+  min-width: 260px;
+  background: rgba(0,0,0,0.92);
+  border-right: 1px solid var(--primary);
+  padding: 12px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 10;
+}
+
+#controls::-webkit-scrollbar { width: 4px; }
+#controls::-webkit-scrollbar-track { background: #000; }
+#controls::-webkit-scrollbar-thumb { background: var(--primary); }
+
+#ctrl-header {
+  font-size: 11px;
+  letter-spacing: 5px;
+  color: var(--primary);
+  text-align: center;
+  padding: 6px 0 4px;
+  text-shadow: 0 0 12px var(--primary);
+  border-bottom: 1px solid var(--primary);
+}
+
+.ctrl-section {
+  border: 1px solid var(--primary);
+  padding: 10px;
+  position: relative;
+}
+
+.ctrl-title {
+  font-size: 9px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--primary);
+  margin-bottom: 10px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid color-mix(in srgb, var(--primary) 40%, transparent);
+  text-shadow: 0 0 8px var(--primary);
+}
+
+/* Style selector */
+.style-btns { display: flex; gap: 4px; flex-wrap: wrap; }
+
+.style-btn {
+  flex: 1;
+  min-width: 50px;
+  padding: 7px 3px;
+  background: transparent;
+  border: 1px solid var(--primary);
+  color: var(--primary);
+  font-family: 'Courier New', monospace;
+  font-size: 9px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  text-transform: uppercase;
+  transition: all 0.15s;
+  text-shadow: 0 0 6px var(--primary);
+}
+
+.style-btn:hover { background: color-mix(in srgb, var(--primary) 15%, transparent); }
+.style-btn.active {
+  background: var(--primary);
+  color: #000;
+  text-shadow: none;
+  font-weight: bold;
+}
+
+/* Color controls */
+.color-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.color-row label { font-size: 9px; letter-spacing: 1px; color: #777; flex: 1; }
+
+input[type="color"] {
+  width: 36px;
+  height: 24px;
+  border: 1px solid var(--primary);
+  background: #000;
+  cursor: pointer;
+  padding: 1px;
+}
+
+.preset-colors {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.preset-color {
+  width: 22px;
+  height: 22px;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.preset-color:hover { transform: scale(1.15); }
+.preset-color.active { border-color: #fff; }
+
+/* Sliders */
+.slider-row { margin-bottom: 9px; }
+.slider-row label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: #777;
+  margin-bottom: 3px;
+}
+.slider-row label span:last-child { color: var(--primary); }
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--primary);
+  height: 3px;
+}
+
+/* Toggles */
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 7px;
+}
+.toggle-row label { font-size: 9px; letter-spacing: 1px; color: #777; }
+
+.toggle {
+  width: 34px;
+  height: 16px;
+  background: #111;
+  border: 1px solid #444;
+  position: relative;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+.toggle.on {
+  background: color-mix(in srgb, var(--primary) 30%, transparent);
+  border-color: var(--primary);
+}
+.toggle::after {
+  content: '';
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 10px; height: 10px;
+  background: #444;
+  transition: transform 0.2s, background 0.2s;
+}
+.toggle.on::after {
+  transform: translateX(18px);
+  background: var(--primary);
+}
+
+/* Live traffic controls */
+.live-section-inner { display: flex; flex-direction: column; gap: 7px; }
+.live-section-inner.disabled { opacity: 0.35; pointer-events: none; }
+
+.live-btn {
+  width: 100%;
+  padding: 6px 8px;
+  background: transparent;
+  border: 1px solid var(--primary);
+  color: var(--primary);
+  font-family: 'Courier New', monospace;
+  font-size: 9px;
+  letter-spacing: 2px;
+  cursor: pointer;
+  text-transform: uppercase;
+  text-align: left;
+  transition: background 0.15s;
+}
+.live-btn:hover { background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.live-btn:disabled { opacity: 0.4; cursor: default; }
+
+.live-input-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.live-input-row label { font-size: 9px; letter-spacing: 1px; color: #777; min-width: 28px; }
+.live-input-row input[type="text"],
+.live-input-row input[type="number"] {
+  flex: 1;
+  background: #000;
+  border: 1px solid var(--primary);
+  color: var(--primary);
+  font-family: 'Courier New', monospace;
+  font-size: 10px;
+  padding: 3px 5px;
+}
+.live-input-row input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
+
+#liveStatus {
+  font-size: 9px;
+  letter-spacing: 1px;
+  padding: 4px 6px;
+  border: 1px solid #333;
+  color: #555;
+  text-align: center;
+  transition: color 0.3s, border-color 0.3s;
+}
+#liveStatus.fetching { color: var(--primary); border-color: var(--primary); }
+#liveStatus.live     { color: #88ff44;         border-color: #88ff44; }
+#liveStatus.error    { color: var(--accent);   border-color: var(--accent); }
+
+.range-btns { display: flex; gap: 3px; }
+.range-btn {
+  flex: 1;
+  padding: 5px 2px;
+  background: transparent;
+  border: 1px solid var(--primary);
+  color: var(--primary);
+  font-family: 'Courier New', monospace;
+  font-size: 9px;
+  cursor: pointer;
+  text-transform: uppercase;
+  transition: all 0.15s;
+}
+.range-btn:hover { background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.range-btn.active { background: var(--primary); color: #000; font-weight: bold; }
+
+/* Audio section */
+.sound-btns { display: flex; flex-wrap: wrap; gap: 4px; }
+.sound-btn {
+  flex: 1;
+  min-width: 48px;
+  padding: 6px 3px;
+  background: transparent;
+  border: 1px solid var(--primary);
+  color: var(--primary);
+  font-family: 'Courier New', monospace;
+  font-size: 9px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  text-transform: uppercase;
+  transition: all 0.15s;
+  text-align: center;
+}
+.sound-btn:hover { background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.sound-btn.active { background: var(--primary); color: #000; font-weight: bold; }
+
+#audioViz {
+  width: 100%;
+  height: 32px;
+  display: block;
+  border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+  margin-top: 8px;
+}
+
+/* Ambient player */
+#ambientNowPlaying {
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: #555;
+  border: 1px solid #222;
+  padding: 5px 7px;
+  margin: 6px 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  transition: color 0.4s, border-color 0.4s;
+}
+#ambientNowPlaying.playing {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+#ambientNowPlaying .amb-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: #333;
+  flex-shrink: 0;
+  transition: background 0.4s;
+}
+#ambientNowPlaying.playing .amb-dot {
+  background: var(--primary);
+  box-shadow: 0 0 6px var(--primary);
+  animation: ambPulse 1.4s ease-in-out infinite;
+}
+@keyframes ambPulse {
+  0%,100% { opacity: 1; } 50% { opacity: 0.3; }
+}
+
+.ambient-category {
+  font-size: 8px;
+  letter-spacing: 2px;
+  color: #444;
+  margin: 8px 0 4px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid #222;
+}
+
+.ambient-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ambient-list::-webkit-scrollbar { width: 3px; }
+.ambient-list::-webkit-scrollbar-track { background: #000; }
+.ambient-list::-webkit-scrollbar-thumb { background: var(--primary); }
+
+.amb-track-btn {
+  width: 100%;
+  padding: 9px 10px;
+  background: transparent;
+  border: 1px solid #2a2a2a;
+  color: #aaa;
+  font-family: 'Courier New', monospace;
+  font-size: 12px;
+  letter-spacing: 3px;
+  cursor: pointer;
+  text-align: center;
+  text-transform: uppercase;
+  transition: all 0.15s;
+}
+.amb-track-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.amb-track-btn.active {
+  border-color: var(--primary);
+  color: #000;
+  background: var(--primary);
+  font-weight: bold;
+}
+
+/* Timer controls */
+.timer-presets { display: flex; gap: 4px; margin-bottom: 9px; }
+.timer-preset-btn {
+  flex: 1;
+  padding: 5px 2px;
+  background: transparent;
+  border: 1px solid var(--primary);
+  color: var(--primary);
+  font-family: 'Courier New', monospace;
+  font-size: 9px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  text-transform: uppercase;
+  transition: all 0.15s;
+}
+.timer-preset-btn:hover { background: color-mix(in srgb, var(--primary) 15%, transparent); }
+.timer-preset-btn.active { background: var(--primary); color: #000; font-weight: bold; }
+
+.timer-custom-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.timer-custom-row label { font-size: 9px; letter-spacing: 1px; color: #777; white-space: nowrap; }
+.timer-custom-row input[type="number"] {
+  flex: 1;
+  background: #000;
+  border: 1px solid var(--primary);
+  color: var(--primary);
+  font-family: 'Courier New', monospace;
+  font-size: 11px;
+  padding: 3px 6px;
+  width: 100%;
+  text-align: right;
+}
+.timer-custom-row input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
+
+#timerDisplay {
+  font-size: 13px;
+  letter-spacing: 2px;
+  color: var(--primary);
+  text-align: center;
+  margin-bottom: 8px;
+  text-shadow: 0 0 10px var(--primary);
+  font-weight: bold;
+}
+
+#timerStartBtn {
+  width: 100%;
+  padding: 8px;
+  background: transparent;
+  border: 1px solid var(--primary);
+  color: var(--primary);
+  font-family: 'Courier New', monospace;
+  font-size: 10px;
+  letter-spacing: 3px;
+  cursor: pointer;
+  text-transform: uppercase;
+  transition: all 0.15s;
+  text-shadow: 0 0 8px var(--primary);
+}
+#timerStartBtn:hover { background: color-mix(in srgb, var(--primary) 15%, transparent); }
+#timerStartBtn.running {
+  border-color: var(--accent);
+  color: var(--accent);
+  text-shadow: 0 0 8px var(--accent);
+}
+
+/* Display area */
+#display {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+#main {
+  display: block;
+  position: absolute;
+  top: 0; left: 0;
+}
+</style>
+</head>
+<body>
+
+<canvas id="starfield"></canvas>
+<div id="scanlines"></div>
+
+<div id="app">
+  <div id="controls">
+    <div id="ctrl-header">SW · UI · BUILDER</div>
+
+    <div class="ctrl-section">
+      <div class="ctrl-title">Display Mode</div>
+      <div class="style-btns">
+        <button class="style-btn active" data-mode="hud">HUD</button>
+        <button class="style-btn" data-mode="radar">Radar</button>
+        <button class="style-btn" data-mode="panel">Panel</button>
+        <button class="style-btn" data-mode="navmap">NavMap</button>
+      </div>
+    </div>
+
+    <div class="ctrl-section">
+      <div class="ctrl-title">Color Theme</div>
+      <div class="preset-colors">
+        <div class="preset-color active" style="background:#00ffcc" data-color="#00ffcc" title="Rebel Teal"></div>
+        <div class="preset-color" style="background:#ffdd00" data-color="#ffdd00" title="X-Wing Yellow"></div>
+        <div class="preset-color" style="background:#ff4444" data-color="#ff4444" title="Sith Red"></div>
+        <div class="preset-color" style="background:#4499ff" data-color="#4499ff" title="Republic Blue"></div>
+        <div class="preset-color" style="background:#ff8800" data-color="#ff8800" title="Naboo Orange"></div>
+        <div class="preset-color" style="background:#88ff44" data-color="#88ff44" title="Jedi Green"></div>
+        <div class="preset-color" style="background:#cc88ff" data-color="#cc88ff" title="Force Purple"></div>
+        <div class="preset-color" style="background:#ffffff" data-color="#ffffff" title="White"></div>
+      </div>
+      <div class="color-row">
+        <label>PRIMARY</label>
+        <input type="color" id="colorPrimary" value="#00ffcc">
+      </div>
+      <div class="color-row">
+        <label>ACCENT</label>
+        <input type="color" id="colorAccent" value="#ff4444">
+      </div>
+      <div class="color-row">
+        <label>BACKGROUND</label>
+        <input type="color" id="colorBg" value="#000000">
+      </div>
+    </div>
+
+    <div class="ctrl-section">
+      <div class="ctrl-title">Effects</div>
+      <div class="slider-row">
+        <label><span>GLOW INTENSITY</span><span id="glowVal">60</span></label>
+        <input type="range" id="glowIntensity" min="0" max="100" value="60">
+      </div>
+      <div class="slider-row">
+        <label><span>ANIM SPEED</span><span id="speedVal">50</span></label>
+        <input type="range" id="animSpeed" min="5" max="100" value="50">
+      </div>
+      <div class="toggle-row">
+        <label>BACKGROUND STARS</label>
+        <div class="toggle on" id="toggleStars"></div>
+      </div>
+      <div class="toggle-row">
+        <label>SCAN LINES</label>
+        <div class="toggle on" id="toggleScanlines"></div>
+      </div>
+      <div class="toggle-row">
+        <label>SCREEN FLICKER</label>
+        <div class="toggle" id="toggleFlicker"></div>
+      </div>
+    </div>
+
+    <div class="ctrl-section" id="section-hud">
+      <div class="ctrl-title">HUD Options</div>
+      <div class="toggle-row">
+        <label>CROSSHAIR</label>
+        <div class="toggle on" id="toggleCrosshair"></div>
+      </div>
+      <div class="toggle-row">
+        <label>TUNNEL GRID</label>
+        <div class="toggle on" id="toggleGrid"></div>
+      </div>
+      <div class="toggle-row">
+        <label>SIDE PANELS</label>
+        <div class="toggle on" id="toggleBars"></div>
+      </div>
+      <div class="slider-row">
+        <label><span>TARGETS</span><span id="targetsVal">3</span></label>
+        <input type="range" id="numTargets" min="0" max="8" value="3">
+      </div>
+
+      <div style="border-top:1px solid color-mix(in srgb, var(--primary) 30%, transparent);margin:10px 0 10px;"></div>
+      <div class="ctrl-title" style="margin-top:0">Countdown Timer</div>
+
+      <div class="timer-presets">
+        <button class="timer-preset-btn active" data-secs="20">20s</button>
+        <button class="timer-preset-btn" data-secs="10">10s</button>
+        <button class="timer-preset-btn" data-secs="5">5s</button>
+      </div>
+      <div class="timer-custom-row">
+        <label>CUSTOM</label>
+        <input type="number" id="timerCustom" min="1" max="999" value="" placeholder="sec">
+      </div>
+      <div id="timerDisplay">20.000</div>
+      <button id="timerStartBtn">&#9654; INITIATE</button>
+    </div>
+
+    <div class="ctrl-section" id="section-radar" style="display:none">
+      <div class="ctrl-title">Radar Options</div>
+      <div class="slider-row">
+        <label><span>SIM CONTACTS</span><span id="contactsVal">12</span></label>
+        <input type="range" id="numContacts" min="0" max="24" value="12">
+      </div>
+      <div class="toggle-row">
+        <label>SWEEP LINE</label>
+        <div class="toggle on" id="toggleSweep"></div>
+      </div>
+      <div class="toggle-row">
+        <label>SECTOR LINES</label>
+        <div class="toggle on" id="toggleSectors"></div>
+      </div>
+
+      <div style="border-top:1px solid color-mix(in srgb, var(--primary) 30%, transparent);margin:10px 0 10px;"></div>
+      <div class="ctrl-title" style="margin-top:0">Live Aircraft Feed</div>
+
+      <div class="toggle-row" style="margin-bottom:8px;">
+        <label>LIVE MODE</label>
+        <div class="toggle" id="toggleLive"></div>
+      </div>
+
+      <div class="live-section-inner disabled" id="liveControls">
+        <button class="live-btn" id="geolocateBtn">◎ USE MY LOCATION</button>
+
+        <div class="live-input-row">
+          <label>CITY</label>
+          <input type="text" id="cityInput" placeholder="e.g. Chicago">
+          <button class="live-btn" id="citySearchBtn" style="width:auto;padding:3px 7px;min-width:36px;">↵</button>
+        </div>
+
+        <div class="live-input-row">
+          <label>LAT</label>
+          <input type="number" id="latInput" step="0.0001" placeholder="40.7128">
+        </div>
+        <div class="live-input-row">
+          <label>LON</label>
+          <input type="number" id="lonInput" step="0.0001" placeholder="-74.0060">
+        </div>
+
+        <div style="font-size:9px;letter-spacing:1px;color:#555;margin:2px 0 4px;">RANGE</div>
+        <div class="range-btns">
+          <button class="range-btn" data-km="8">5mi</button>
+          <button class="range-btn" data-km="40">25mi</button>
+          <button class="range-btn active" data-km="160">100mi</button>
+          <button class="range-btn" data-km="400">250mi</button>
+        </div>
+
+        <div id="liveStatus">OFFLINE</div>
+        <button class="live-btn" id="fetchNowBtn">↺ REFRESH NOW</button>
+      </div>
+    </div>
+
+    <div class="ctrl-section" id="section-panel" style="display:none">
+      <div class="ctrl-title">Panel Options</div>
+      <div class="toggle-row">
+        <label>STATUS BARS</label>
+        <div class="toggle on" id="togglePanelBars"></div>
+      </div>
+      <div class="toggle-row">
+        <label>BUTTON GRID</label>
+        <div class="toggle on" id="toggleButtons"></div>
+      </div>
+      <div class="toggle-row">
+        <label>CENTER DISPLAY</label>
+        <div class="toggle on" id="toggleCenter"></div>
+      </div>
+
+      <div style="border-top:1px solid color-mix(in srgb, var(--primary) 30%, transparent);margin:10px 0 10px;"></div>
+      <div class="ctrl-title" style="margin-top:0">Schematic Shape</div>
+
+      <div class="style-btns" style="margin-bottom:10px;">
+        <button class="style-btn active" data-shape="polygon">Poly</button>
+        <button class="style-btn" data-shape="star">Star</button>
+        <button class="style-btn" data-shape="burst">Burst</button>
+        <button class="style-btn" data-shape="cross">Cross</button>
+      </div>
+
+      <div class="slider-row">
+        <label><span>POINTS / SIDES</span><span id="shapePointsVal">8</span></label>
+        <input type="range" id="shapePoints" min="3" max="20" value="8">
+      </div>
+      <div class="slider-row">
+        <label><span>ROTATION °</span><span id="shapeAngleVal">0</span></label>
+        <input type="range" id="shapeAngle" min="0" max="360" value="0">
+      </div>
+    </div>
+
+    <div class="ctrl-section" id="section-navmap" style="display:none">
+      <div class="ctrl-title">Nav Map Options</div>
+      <div class="slider-row">
+        <label><span>MARKERS</span><span id="markersVal">7</span></label>
+        <input type="range" id="numMarkers" min="0" max="20" value="7">
+      </div>
+      <div class="toggle-row">
+        <label>NAV PATHS</label>
+        <div class="toggle on" id="togglePaths"></div>
+      </div>
+      <div class="toggle-row">
+        <label>MOVING SHIP</label>
+        <div class="toggle on" id="toggleShip"></div>
+      </div>
+    </div>
+
+    <div class="ctrl-section" id="section-audio">
+      <div class="ctrl-title">Audio</div>
+      <div class="toggle-row">
+        <label>SOUND ON</label>
+        <div class="toggle" id="toggleAudio"></div>
+      </div>
+      <div class="slider-row">
+        <label><span>VOLUME</span><span id="audioVolVal">60</span></label>
+        <input type="range" id="audioVolume" min="0" max="100" value="60">
+      </div>
+      <div class="slider-row">
+        <label><span>TEMPO BPM</span><span id="audioTempoVal">60</span></label>
+        <input type="range" id="audioTempo" min="10" max="240" value="60">
+      </div>
+      <div style="font-size:9px;letter-spacing:1px;color:#555;margin:4px 0 6px;">SOUND TYPE</div>
+      <div class="sound-btns">
+        <button class="sound-btn" data-sound="ping">Ping</button>
+        <button class="sound-btn active" data-sound="bloop">Bloop</button>
+        <button class="sound-btn" data-sound="beep">Beep</button>
+        <button class="sound-btn" data-sound="chirp">Chirp</button>
+        <button class="sound-btn" data-sound="blip">Blip</button>
+        <button class="sound-btn" data-sound="static">Static</button>
+      </div>
+      <canvas id="audioViz"></canvas>
+
+      <div style="border-top:1px solid #1a1a1a;margin:12px 0 10px;"></div>
+      <div class="ctrl-title" style="margin-top:0">Ambient Track</div>
+
+      <div class="toggle-row">
+        <label>AMBIENT ON</label>
+        <div class="toggle" id="toggleAmbient"></div>
+      </div>
+      <div class="slider-row">
+        <label><span>AMB VOLUME</span><span id="ambVolVal">40</span></label>
+        <input type="range" id="ambVolume" min="0" max="100" value="40">
+      </div>
+
+      <div id="ambientNowPlaying">
+        <span class="amb-dot"></span>
+        <span id="ambTrackName">-- SELECT TRACK --</span>
+      </div>
+
+      <div class="ambient-list" id="ambientList">
+        <div class="ambient-category">ATMOSPHERIC</div>
+        <button class="amb-track-btn" data-url="https://soundimage.org/wp-content/uploads/2016/04/City-of-Dread.mp3">Dread</button>
+        <button class="amb-track-btn" data-url="https://soundimage.org/wp-content/uploads/2018/06/Dystopian-Atmospheric.mp3">City</button>
+
+<div class="ambient-category">INDUSTRIAL</div>
+        <button class="amb-track-btn" data-url="https://soundimage.org/wp-content/uploads/2016/06/Melt-Down_Looping.mp3">Melt</button>
+        <button class="amb-track-btn" data-url="https://soundimage.org/wp-content/uploads/2016/06/Rez-Drone-1_Looping.mp3">Rez</button>
+
+        <div class="ambient-category">CREEPY</div>
+        <button class="amb-track-btn" data-url="https://soundimage.org/wp-content/uploads/2017/12/Creepy-Sci-Fi-Ambience.mp3">Creep</button>
+        <button class="amb-track-btn" data-url="https://soundimage.org/wp-content/uploads/2017/12/Creepy-Sci-Fi-Ambience-3.mp3">Void</button>
+      </div>
+
+      <div style="font-size:8px;letter-spacing:1px;color:#333;margin-top:8px;line-height:1.5;">
+        Audio: Eric Matyas / soundimage.org
+      </div>
+    </div>
+
+  </div>
+
+  <div id="display">
+    <canvas id="main"></canvas>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ─── CONFIG ─────────────────────────────────────────────────
+const cfg = {
+  mode: 'hud',
+  primary: '#00ffcc',
+  accent: '#ff4444',
+  bg: '#000000',
+  glow: 0.6,
+  speed: 0.5,
+  stars: true,
+  scanlines: true,
+  flicker: false,
+  // hud
+  crosshair: true,
+  grid: true,
+  bars: true,
+  targets: 3,
+  // radar
+  contacts: 12,
+  sweep: true,
+  sectors: true,
+  // panel
+  panelBars: true,
+  buttons: true,
+  center: true,
+  shapeType: 'polygon',   // polygon | star | burst | cross
+  shapePoints: 8,         // number of points/sides
+  shapeAngle: 0,          // rotation offset in degrees
+  // navmap
+  markers: 7,
+  paths: true,
+  ship: true,
+};
+
+// ─── LIVE TRAFFIC STATE ──────────────────────────────────────
+const live = {
+  enabled: false,
+  lat: null,
+  lon: null,
+  rangeKm: 160,
+  aircraft: [],       // [{lat,lon,heading,speed,callsign,alt}]
+  lastUpdate: null,
+  status: 'offline',  // offline | fetching | live | error
+  refreshTimer: null,
+  REFRESH_MS: 30000,
+};
+
+// Haversine distance in km
+function haversineDist(lat1, lon1, lat2, lon2) {
+  const R = 6371, dLat = (lat2-lat1)*Math.PI/180, dLon = (lon2-lon1)*Math.PI/180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+// Bearing in degrees (0=N, 90=E)
+function bearingTo(lat1, lon1, lat2, lon2) {
+  const dLon = (lon2-lon1)*Math.PI/180;
+  const y = Math.sin(dLon)*Math.cos(lat2*Math.PI/180);
+  const x = Math.cos(lat1*Math.PI/180)*Math.sin(lat2*Math.PI/180) -
+            Math.sin(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.cos(dLon);
+  return (Math.atan2(y,x)*180/Math.PI + 360) % 360;
+}
+
+function setLiveStatus(state, msg) {
+  live.status = state;
+  const el = document.getElementById('liveStatus');
+  el.className = state;
+  el.textContent = msg;
+}
+
+async function geocodeCity(query) {
+  const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=1`;
+  const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+  const data = await res.json();
+  if (!data.length) throw new Error('Location not found');
+  return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon), name: data[0].display_name };
+}
+
+async function fetchAircraft() {
+  if (!live.lat || !live.lon) return;
+  setLiveStatus('fetching', '⟳ FETCHING...');
+
+  // Convert km range to approx bounding box (1 deg lat ≈ 111 km)
+  const dLat = live.rangeKm / 111;
+  const dLon = live.rangeKm / (111 * Math.cos(live.lat * Math.PI/180));
+  const lamin = (live.lat - dLat).toFixed(4);
+  const lamax = (live.lat + dLat).toFixed(4);
+  const lomin = (live.lon - dLon).toFixed(4);
+  const lomax = (live.lon + dLon).toFixed(4);
+
+  // Try adsb.lol first (CORS-friendly community ADS-B feed)
+  const distNm = Math.ceil(live.rangeKm / 1.852);
+  const adsbUrl = `https://api.adsb.lol/v2/lat/${live.lat.toFixed(4)}/lon/${live.lon.toFixed(4)}/dist/${distNm}`;
+
+  let aircraft = [];
+  try {
+    const res = await fetch(adsbUrl);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const list = data.ac || data.aircraft || [];
+    aircraft = list
+      .filter(a => a.lat != null && a.lon != null)
+      .map(a => ({
+        lat:      parseFloat(a.lat),
+        lon:      parseFloat(a.lon),
+        heading:  a.track != null ? parseFloat(a.track) : (a.trk != null ? parseFloat(a.trk) : 0),
+        speed:    a.gs != null ? parseFloat(a.gs) : 0,
+        alt:      a.alt_baro != null ? a.alt_baro : (a.altitude != null ? a.altitude : 0),
+        callsign: (a.flight || a.callsign || a.icao || '').trim(),
+        onGround: a.alt_baro === 'ground' || a.on_ground === true,
+      }))
+      .filter(a => haversineDist(live.lat, live.lon, a.lat, a.lon) <= live.rangeKm);
+
+  } catch (err) {
+    // Fallback: try OpenSky (may fail with CORS on some browsers)
+    try {
+      const osUrl = `https://opensky-network.org/api/states/all?lamin=${lamin}&lomin=${lomin}&lamax=${lamax}&lomax=${lomax}`;
+      const res = await fetch(osUrl);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      aircraft = (data.states || [])
+        .filter(s => s[5] != null && s[6] != null)
+        .map(s => ({
+          lat:      parseFloat(s[6]),
+          lon:      parseFloat(s[5]),
+          heading:  s[10] != null ? parseFloat(s[10]) : 0,
+          speed:    s[9]  != null ? parseFloat(s[9]) * 1.944 : 0, // m/s → knots
+          alt:      s[7]  != null ? parseFloat(s[7]) * 3.281 : 0, // m → ft
+          callsign: (s[1] || s[0] || '').trim(),
+          onGround: s[8] === true,
+        }))
+        .filter(a => haversineDist(live.lat, live.lon, a.lat, a.lon) <= live.rangeKm);
+    } catch (err2) {
+      setLiveStatus('error', `✕ ${err2.message}`);
+      return;
+    }
+  }
+
+  live.aircraft = aircraft;
+  live.lastUpdate = new Date();
+  const t = live.lastUpdate.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  setLiveStatus('live', `✓ ${aircraft.length} AIRCRAFT · ${t}`);
+}
+
+function startLiveRefresh() {
+  fetchAircraft();
+  live.refreshTimer = setInterval(fetchAircraft, live.REFRESH_MS);
+}
+
+function stopLiveRefresh() {
+  clearInterval(live.refreshTimer);
+  live.refreshTimer = null;
+  live.aircraft = [];
+  setLiveStatus('offline', 'OFFLINE');
+}
+
+// ─── TIMER STATE ─────────────────────────────────────────────
+const timer = {
+  durationMs: 20000,
+  remainingMs: 20000,
+  running: false,
+  lastTick: null,     // performance.now() of last frame when running
+};
+
+// Explosion / bloom state
+const bloom = {
+  active: false,
+  startT: 0,          // animation-time when explosion triggered
+  duration: 1.2,      // seconds for circle to fill screen
+};
+
+function timerStart() {
+  if (bloom.active) return;
+  timer.remainingMs = timer.durationMs;
+  timer.running = true;
+  timer.lastTick = null;
+  updateTimerDisplay();
+  document.getElementById('timerStartBtn').textContent = '◼ ABORT';
+  document.getElementById('timerStartBtn').classList.add('running');
+}
+
+function timerStop() {
+  timer.running = false;
+  timer.lastTick = null;
+  timer.remainingMs = timer.durationMs;
+  updateTimerDisplay();
+  document.getElementById('timerStartBtn').textContent = '▶ INITIATE';
+  document.getElementById('timerStartBtn').classList.remove('running');
+}
+
+function timerTick(nowMs) {
+  if (!timer.running || bloom.active) return;
+  if (timer.lastTick === null) { timer.lastTick = nowMs; return; }
+  const delta = nowMs - timer.lastTick;
+  timer.lastTick = nowMs;
+  const prevMs = timer.remainingMs;
+  timer.remainingMs = Math.max(0, timer.remainingMs - delta);
+  updateTimerDisplay();
+  // Warning beep each second when under 5s
+  if (timer.remainingMs < 5000 && Math.floor(prevMs/1000) !== Math.floor(timer.remainingMs/1000)) {
+    playSound('beep', (audioState.volume || 0.6) * 0.8);
+  }
+  if (timer.remainingMs <= 0) {
+    timer.running = false;
+    triggerBloom();
+  }
+}
+
+function updateTimerDisplay() {
+  const ms = Math.max(0, timer.remainingMs);
+  const secs = Math.floor(ms / 1000);
+  const millis = Math.floor(ms % 1000);
+  document.getElementById('timerDisplay').textContent =
+    `${String(secs).padStart(2,'0')}.${String(millis).padStart(3,'0')}`;
+}
+
+function triggerBloom(animT) {
+  bloom.active = true;
+  bloom.startT = null; // will be set on first bloom draw frame
+  document.getElementById('timerStartBtn').textContent = '▶ INITIATE';
+  document.getElementById('timerStartBtn').classList.remove('running');
+  // Explosion sound: rapid beeps then static
+  if (audioState.enabled) {
+    [0, 0.08, 0.16, 0.26, 0.38].forEach(offset => {
+      setTimeout(() => sounds.beep(audioState.volume), offset * 1000);
+    });
+    setTimeout(() => sounds.static(audioState.volume), 500);
+  }
+}
+
+// ─── UTILS ───────────────────────────────────────────────────
+function hexToRgb(hex) {
+  const r = parseInt(hex.slice(1,3),16);
+  const g = parseInt(hex.slice(3,5),16);
+  const b = parseInt(hex.slice(5,7),16);
+  return {r,g,b};
+}
+function rgba(hex, a=1) {
+  const {r,g,b} = hexToRgb(hex);
+  return `rgba(${r},${g},${b},${a})`;
+}
+function setCSSVar(name, val) {
+  document.documentElement.style.setProperty(name, val);
+}
+
+// ─── STARFIELD ───────────────────────────────────────────────
+const starCanvas = document.getElementById('starfield');
+const sCtx = starCanvas.getContext('2d');
+let stars = [];
+
+function initStars() {
+  stars = [];
+  for (let i = 0; i < 220; i++) {
+    stars.push({
+      x: Math.random() * starCanvas.width,
+      y: Math.random() * starCanvas.height,
+      r: Math.random() * 1.4 + 0.2,
+      base: Math.random() * 0.7 + 0.1,
+      phase: Math.random() * Math.PI * 2,
+      speed: Math.random() * 0.015 + 0.005,
+    });
+  }
+}
+
+function drawStars(t) {
+  sCtx.clearRect(0, 0, starCanvas.width, starCanvas.height);
+  if (!cfg.stars) return;
+  for (const s of stars) {
+    const a = s.base * (0.7 + 0.3 * Math.sin(t * s.speed * 60 + s.phase));
+    sCtx.beginPath();
+    sCtx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+    sCtx.fillStyle = `rgba(255,255,255,${a})`;
+    sCtx.fill();
+  }
+}
+
+// ─── MAIN CANVAS ─────────────────────────────────────────────
+const canvas = document.getElementById('main');
+const ctx = canvas.getContext('2d');
+
+function resizeAll() {
+  const disp = document.getElementById('display');
+  canvas.width = disp.clientWidth;
+  canvas.height = disp.clientHeight;
+  starCanvas.width = window.innerWidth;
+  starCanvas.height = window.innerHeight;
+  initStars();
+}
+
+function glow(color, intensity) {
+  ctx.shadowColor = color;
+  ctx.shadowBlur = intensity * cfg.glow * 22;
+}
+function noGlow() { ctx.shadowBlur = 0; }
+
+// ─── HUD (X-Wing Targeting Computer) ─────────────────────────
+function drawHUD(t) {
+  const W = canvas.width, H = canvas.height;
+  const cx = W/2, cy = H/2;
+  const P = cfg.primary, A = cfg.accent;
+
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = rgba(cfg.bg);
+  ctx.fillRect(0,0,W,H);
+
+  // Main frame dimensions
+  const fw = Math.min(W * 0.68, 580);
+  const fh = Math.min(H * 0.72, 430);
+  const fx = cx - fw/2, fy = cy - fh/2;
+  const notch = 18;
+
+  // Outer HUD frame
+  glow(P, 1);
+  ctx.strokeStyle = P;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(fx + notch, fy);
+  ctx.lineTo(fx + fw - notch, fy);
+  ctx.lineTo(fx + fw, fy + notch);
+  ctx.lineTo(fx + fw, fy + fh - notch);
+  ctx.lineTo(fx + fw - notch, fy + fh);
+  ctx.lineTo(fx + notch, fy + fh);
+  ctx.lineTo(fx, fy + fh - notch);
+  ctx.lineTo(fx, fy + notch);
+  ctx.closePath();
+  ctx.stroke();
+
+  // Inner frame
+  ctx.strokeStyle = rgba(P, 0.3);
+  ctx.lineWidth = 1;
+  ctx.strokeRect(fx+8, fy+8, fw-16, fh-16);
+
+  // Corner ticks
+  const tl = 14;
+  [[fx,fy],[fx+fw,fy],[fx+fw,fy+fh],[fx,fy+fh]].forEach(([bx,by],i) => {
+    const sx = i<2 ? 1 : -1, sy = i===0||i===3 ? 1 : -1;
+    glow(P, 1);
+    ctx.strokeStyle = P; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(bx + sx*notch, by);
+    ctx.lineTo(bx + sx*(notch+tl), by);
+    ctx.moveTo(bx, by + sy*notch);
+    ctx.lineTo(bx, by + sy*(notch+tl));
+    ctx.stroke();
+  });
+
+  // ── Tunnel perspective grid ──
+  if (cfg.grid) {
+    const vpX = cx, vpY = cy - fh*0.08;
+    const nearW = fw*0.28, nearH = fh*0.28;
+    const farW  = fw*0.06, farH  = fh*0.06;
+    const layers = 7;
+
+    for (let i = 0; i < layers; i++) {
+      const f = i / (layers-1);
+      const rw = farW + (nearW - farW) * f;
+      const rh = farH + (nearH - farH) * f;
+      const shift = (vpY - cy) * (1-f);
+      const rx = vpX - rw/2, ry = cy + shift - rh/2;
+      const alpha = 0.35 + 0.45*f;
+      glow(P, 0.5*f);
+      ctx.strokeStyle = rgba(P, alpha);
+      ctx.lineWidth = f < 0.3 ? 0.8 : 1.2;
+      ctx.strokeRect(rx, ry, rw, rh);
+    }
+
+    // Converging lines: corners of near rect to vanishing area
+    const nearCorners = [
+      [vpX - nearW/2, cy - nearH/2],
+      [vpX + nearW/2, cy - nearH/2],
+      [vpX + nearW/2, cy + nearH/2],
+      [vpX - nearW/2, cy + nearH/2],
+    ];
+    const farCorners = [
+      [vpX - farW/2, vpY - farH/2],
+      [vpX + farW/2, vpY - farH/2],
+      [vpX + farW/2, vpY + farH/2],
+      [vpX - farW/2, vpY + farH/2],
+    ];
+    glow(P, 0.4);
+    ctx.strokeStyle = rgba(P, 0.5);
+    ctx.lineWidth = 1;
+    nearCorners.forEach((nc,i) => {
+      ctx.beginPath();
+      ctx.moveTo(nc[0], nc[1]);
+      ctx.lineTo(farCorners[i][0], farCorners[i][1]);
+      ctx.stroke();
+    });
+
+    // Animated horizontal scan bar
+    const scanAmt = (Math.sin(t * cfg.speed * 1.2) + 1) / 2;
+    const scanY = cy - nearH/2 * 0.9 + scanAmt * nearH * 0.9;
+    glow(A, 1.5);
+    ctx.strokeStyle = A;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - nearW/2 - 8, scanY);
+    ctx.lineTo(cx + nearW/2 + 8, scanY);
+    ctx.stroke();
+
+    // Vertical center line
+    glow(A, 0.8);
+    ctx.strokeStyle = rgba(A, 0.7);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - nearH/2);
+    ctx.lineTo(cx, cy + nearH/2);
+    ctx.stroke();
+  }
+
+  // ── Crosshair ──
+  if (cfg.crosshair) {
+    const cs = 28;
+    glow(P, 1.5);
+    ctx.strokeStyle = P;
+    ctx.lineWidth = 2;
+
+    // Outer targeting circle
+    ctx.beginPath();
+    ctx.arc(cx, cy, cs, 0, Math.PI*2);
+    ctx.stroke();
+
+    // Outer ring (rotating)
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(t * cfg.speed * 0.4);
+    ctx.strokeStyle = rgba(P, 0.4);
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 8; i++) {
+      const a = (i/8)*Math.PI*2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a)*cs*1.3, Math.sin(a)*cs*1.3);
+      ctx.lineTo(Math.cos(a)*cs*1.7, Math.sin(a)*cs*1.7);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Cross lines
+    glow(P, 1.2);
+    ctx.strokeStyle = P;
+    ctx.lineWidth = 2;
+    [[cx-cs*2.5,cy,cx-cs*0.5,cy],[cx+cs*0.5,cy,cx+cs*2.5,cy],
+     [cx,cy-cs*2.5,cx,cy-cs*0.5],[cx,cy+cs*0.5,cx,cy+cs*2.5]].forEach(([x1,y1,x2,y2]) => {
+      ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+    });
+
+    // Center dot
+    glow(P, 2);
+    ctx.fillStyle = P;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 4, 0, Math.PI*2);
+    ctx.fill();
+
+    // Bracket corners around target area
+    const bs = cs * 2.5, bl = 14;
+    glow(P, 0.7);
+    ctx.strokeStyle = P;
+    ctx.lineWidth = 1.5;
+    [[cx-bs,cy-bs,1,1],[cx+bs,cy-bs,-1,1],[cx+bs,cy+bs,-1,-1],[cx-bs,cy+bs,1,-1]].forEach(([bx,by,sx,sy]) => {
+      ctx.beginPath();
+      ctx.moveTo(bx, by + sy*bl);
+      ctx.lineTo(bx, by);
+      ctx.lineTo(bx + sx*bl, by);
+      ctx.stroke();
+    });
+  }
+
+  // ── Status display (bottom) ──
+  const dw = fw*0.48, dh = 38;
+  const dx = cx - dw/2, dy = fy + fh - dh - 16;
+  glow(P, 0.8);
+  ctx.strokeStyle = P;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(dx, dy, dw, dh);
+  // Divider lines
+  for (let i = 1; i < 6; i++) {
+    ctx.beginPath();
+    ctx.moveTo(dx + i*dw/6, dy);
+    ctx.lineTo(dx + i*dw/6, dy+dh);
+    ctx.stroke();
+  }
+  // Digits
+  ctx.font = 'bold 18px Courier New';
+  ctx.fillStyle = P;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const digits = ['0','0', Math.floor(t*1.7)%10, '1', Math.floor(t*0.9)%10, Math.floor(t*2.3)%10];
+  digits.forEach((d,i) => {
+    ctx.fillText(String(d), dx + i*dw/6 + dw/12, dy + dh/2);
+  });
+
+  // ── Side panels ──
+  if (cfg.bars) {
+    // Left: icon grid
+    const iconS = 44, iconPad = 7;
+    const cols = 2, rows = 3;
+    const gridW = cols*(iconS+iconPad)-iconPad;
+    const lx = fx - gridW - 22, ly = fy + 12;
+    const colors2 = [[P,P],[A,A],[P,A],[P,P],[P,P],[P,P]];
+
+    for (let r=0;r<rows;r++) {
+      for (let c=0;c<cols;c++) {
+        const ix = lx + c*(iconS+iconPad), iy = ly + r*(iconS+iconPad);
+        const col = colors2[r*2+c];
+        const isActive = r===1 && c===0;
+        glow(isActive ? A : P, 0.5);
+        ctx.strokeStyle = isActive ? A : P;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(ix, iy, iconS, iconS);
+        if (isActive) {
+          ctx.fillStyle = rgba(A, 0.1);
+          ctx.fillRect(ix,iy,iconS,iconS);
+        }
+        // Icon: circle
+        ctx.beginPath();
+        ctx.arc(ix+iconS/2, iy+iconS/2, iconS*0.28, 0, Math.PI*2);
+        ctx.stroke();
+        // Inner fill (animated for active)
+        ctx.fillStyle = isActive ? rgba(A,0.6) : rgba(P, 0.15);
+        ctx.beginPath();
+        ctx.arc(ix+iconS/2, iy+iconS/2, iconS*0.1, 0, Math.PI*2);
+        ctx.fill();
+        // Horizontal line through icon
+        ctx.strokeStyle = rgba(ctx.strokeStyle, 0.5);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(ix+6, iy+iconS/2);
+        ctx.lineTo(ix+iconS-6, iy+iconS/2);
+        ctx.stroke();
+      }
+    }
+
+    // Right: vertical bar indicators
+    const barW = 18, barH = 70, barGap = 16;
+    const rx = fx + fw + 22, ry = fy + 16;
+    for (let i=0;i<4;i++) {
+      const by = ry + i*(barH+barGap);
+      const pct = 0.3 + 0.45*Math.sin(t*0.4 + i*1.1) + 0.25;
+      const clamp = Math.max(0.05, Math.min(0.95, pct));
+      glow(P, 0.4);
+      ctx.strokeStyle = rgba(P, 0.7);
+      ctx.lineWidth = 1;
+      ctx.strokeRect(rx, by, barW, barH);
+      ctx.fillStyle = rgba(P, 0.35);
+      ctx.fillRect(rx+1, by + barH*(1-clamp), barW-2, barH*clamp - 1);
+
+      // Indicator marks
+      glow(P, 0.3);
+      ctx.strokeStyle = P;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(rx + barW + 4, by + barH/2);
+      ctx.lineTo(rx + barW + 12, by + barH/2);
+      ctx.stroke();
+
+      // Large outer frame for each bar
+      ctx.strokeStyle = rgba(P, 0.3);
+      ctx.lineWidth = 1;
+      ctx.strokeRect(rx-3, by-3, barW+6, barH+6);
+    }
+  }
+
+  // ── Target blips ──
+  for (let i=0; i<cfg.targets; i++) {
+    const baseAngle = (i/cfg.targets)*Math.PI*2;
+    const wobble = Math.sin(t*0.5 + i*1.8) * 0.15;
+    const angle = baseAngle + wobble;
+    const dist = Math.min(fw,fh)*0.28 + Math.sin(t*0.3 + i)*20;
+    const tx2 = cx + Math.cos(angle)*dist;
+    const ty2 = cy + Math.sin(angle)*dist;
+    const ts = 11;
+
+    glow(A, 1.2);
+    ctx.strokeStyle = A;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(tx2-ts/2, ty2-ts/2, ts, ts);
+    // Brackets
+    const bl2 = 8;
+    [[tx2-ts,ty2-ts,1,1],[tx2+ts,ty2-ts,-1,1]].forEach(([bx,by,sx,sy]) => {
+      ctx.beginPath();
+      ctx.moveTo(bx, by+sy*bl2); ctx.lineTo(bx,by); ctx.lineTo(bx+sx*bl2,by);
+      ctx.stroke();
+    });
+  }
+
+  // ── Countdown overlay on HUD canvas ──
+  if (timer.running || timer.remainingMs < timer.durationMs) {
+    const ms = Math.max(0, timer.remainingMs);
+    const secs = Math.floor(ms / 1000);
+    const millis = Math.floor(ms % 1000);
+    const countStr = `${String(secs).padStart(2,'0')}.${String(millis).padStart(3,'0')}`;
+    const isUrgent = ms < 5000 && (timer.running || ms > 0);
+    const countColor = isUrgent ? A : P;
+
+    // Pulsing border when urgent
+    if (isUrgent && timer.running) {
+      const pulse = 0.5 + 0.5 * Math.sin(t * 8);
+      ctx.strokeStyle = rgba(A, pulse);
+      ctx.lineWidth = 3;
+      ctx.shadowColor = A;
+      ctx.shadowBlur = 20 * pulse * cfg.glow;
+      ctx.strokeRect(fx+4, fy+4, fw-8, fh-8);
+    }
+
+    // Countdown display box (top center of HUD)
+    const cdW = 180, cdH = 34;
+    const cdX = cx - cdW/2, cdY = fy + 12;
+    glow(countColor, isUrgent ? 1.5 : 0.7);
+    ctx.strokeStyle = countColor;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(cdX, cdY, cdW, cdH);
+    ctx.fillStyle = rgba(countColor, isUrgent ? 0.12 : 0.06);
+    ctx.fillRect(cdX, cdY, cdW, cdH);
+
+    // Label
+    ctx.font = '8px Courier New';
+    ctx.fillStyle = rgba(countColor, 0.7);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText('COUNTDOWN', cdX + 6, cdY + 5);
+
+    // Time digits
+    ctx.font = `bold 18px Courier New`;
+    ctx.fillStyle = countColor;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(countStr, cdX + cdW - 6, cdY + cdH/2 + 2);
+  }
+
+  noGlow();
+}
+
+// ─── RADAR ───────────────────────────────────────────────────
+let radarBlips = [];
+let lastContactCount = -1;
+
+function rebuildBlips() {
+  radarBlips = [];
+  for (let i=0;i<cfg.contacts;i++) {
+    radarBlips.push({
+      angle: (i / cfg.contacts) * Math.PI*2 + Math.random()*0.8,
+      dist: 0.1 + Math.random()*0.82,
+      type: Math.random() > 0.45 ? 'friend' : 'foe',
+      wobble: Math.random()*0.3,
+      wPhase: Math.random()*Math.PI*2,
+    });
+  }
+  lastContactCount = cfg.contacts;
+}
+rebuildBlips();
+
+function drawRadar(t) {
+  if (lastContactCount !== cfg.contacts) rebuildBlips();
+  const W = canvas.width, H = canvas.height;
+  const cx = W/2, cy = H/2;
+  const P = cfg.primary, A = cfg.accent;
+  const R = Math.min(W*0.42, H*0.42, 260);
+
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = rgba(cfg.bg);
+  ctx.fillRect(0,0,W,H);
+
+  // ── Outer ring with ticks ──
+  glow(P, 1);
+  ctx.strokeStyle = P;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, 0, Math.PI*2);
+  ctx.stroke();
+
+  // Decorative outer ring
+  ctx.strokeStyle = rgba(P, 0.3);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(cx, cy, R+8, 0, Math.PI*2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, R+14, 0, Math.PI*2);
+  ctx.stroke();
+
+  // Tick marks
+  glow(P, 0.5);
+  ctx.strokeStyle = P;
+  for (let i=0;i<72;i++) {
+    const a = (i/72)*Math.PI*2;
+    const isMain = i%9===0, isMid = i%3===0;
+    const len = isMain ? 14 : isMid ? 8 : 4;
+    ctx.lineWidth = isMain ? 1.5 : 0.8;
+    ctx.beginPath();
+    ctx.moveTo(cx+Math.cos(a)*(R-len), cy+Math.sin(a)*(R-len));
+    ctx.lineTo(cx+Math.cos(a)*(R-1), cy+Math.sin(a)*(R-1));
+    ctx.stroke();
+  }
+
+  // Degree labels
+  noGlow();
+  ctx.font = '9px Courier New';
+  ctx.fillStyle = rgba(P, 0.7);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ['N','NE','E','SE','S','SW','W','NW'].forEach((label,i) => {
+    const a = (i/8)*Math.PI*2 - Math.PI/2;
+    ctx.fillText(label, cx+Math.cos(a)*(R-22), cy+Math.sin(a)*(R-22));
+  });
+
+  // ── Concentric rings ──
+  glow(P, 0.25);
+  ctx.strokeStyle = rgba(P, 0.3);
+  ctx.lineWidth = 0.8;
+  for (let i=1;i<=4;i++) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, R*i/4, 0, Math.PI*2);
+    ctx.stroke();
+  }
+
+  // ── Grid lines ──
+  ctx.strokeStyle = rgba(P, 0.18);
+  ctx.lineWidth = 0.7;
+  ctx.setLineDash([3,5]);
+  if (cfg.sectors) {
+    for (let i=0;i<8;i++) {
+      const a = (i/8)*Math.PI*2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx+Math.cos(a)*R, cy+Math.sin(a)*R);
+      ctx.stroke();
+    }
+  } else {
+    // Just cross
+    ctx.beginPath();
+    ctx.moveTo(cx-R, cy); ctx.lineTo(cx+R, cy);
+    ctx.moveTo(cx, cy-R); ctx.lineTo(cx, cy+R);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // ── Sweep ──
+  const sweepAngle = (t * cfg.speed * 0.9) % (Math.PI*2);
+  const sweepSpan = Math.PI * 0.32;
+
+  if (cfg.sweep) {
+    // Sweep trail (gradient wedge)
+    for (let i=0;i<50;i++) {
+      const a1 = sweepAngle - (i/50)*sweepSpan;
+      const a2 = a1 + sweepSpan/50;
+      const alpha = (1 - i/50) * 0.28;
+      ctx.fillStyle = rgba(P, alpha);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, R-3, a1, a2);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Sweep line
+    glow(P, 2);
+    ctx.strokeStyle = P;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx+Math.cos(sweepAngle)*R, cy+Math.sin(sweepAngle)*R);
+    ctx.stroke();
+  }
+
+  // ── Blips ──
+  const isLiveMode = live.enabled && live.aircraft.length > 0;
+
+  if (isLiveMode) {
+    // Live aircraft blips
+    for (const ac of live.aircraft) {
+      const dist   = haversineDist(live.lat, live.lon, ac.lat, ac.lon);
+      const bear   = bearingTo(live.lat, live.lon, ac.lat, ac.lon);
+      const normD  = dist / live.rangeKm;
+      if (normD > 1) continue;
+
+      // Convert bearing (0=N CW) to canvas angle (0=E CCW)
+      const radarAngle = (bear - 90) * Math.PI / 180;
+      const bx  = cx + Math.cos(radarAngle) * normD * (R - 12);
+      const by2 = cy + Math.sin(radarAngle) * normD * (R - 12);
+
+      // Freshness from sweep
+      let freshness = 0;
+      if (cfg.sweep) {
+        const diff = ((sweepAngle - radarAngle) + Math.PI*4) % (Math.PI*2);
+        freshness = diff < sweepSpan*2.5 ? 1 - diff/(sweepSpan*2.5)
+                  : Math.max(0, 0.35 - (diff - sweepSpan*2.5)/(Math.PI*2) * 1.5);
+        // Sound trigger when sweep first hits this blip
+        if (diff < sweepSpan * 0.5) triggerRadarBlipSound(`live-${ac.callsign}`);
+      } else {
+        freshness = 0.85;
+      }
+      if (freshness < 0.05) continue;
+
+      const color = ac.onGround ? A : P;
+      glow(color, freshness * 1.8);
+
+      // Aircraft symbol: arrow pointing in heading direction
+      const headRad = (ac.heading - 90) * Math.PI / 180;
+      const arrowLen = 9;
+      ctx.strokeStyle = rgba(color, freshness);
+      ctx.fillStyle   = rgba(color, freshness);
+      ctx.lineWidth   = 1.5;
+      ctx.save();
+      ctx.translate(bx, by2);
+      ctx.rotate(headRad);
+      ctx.beginPath();
+      ctx.moveTo(0, -arrowLen);
+      ctx.lineTo(arrowLen*0.5, arrowLen*0.5);
+      ctx.lineTo(0, 0);
+      ctx.lineTo(-arrowLen*0.5, arrowLen*0.5);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+
+      // Callsign label (fades with freshness)
+      if (freshness > 0.4 && ac.callsign) {
+        noGlow();
+        ctx.font = '7px Courier New';
+        ctx.fillStyle = rgba(color, freshness * 0.7);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(ac.callsign, bx + 8, by2 - 4);
+      }
+    }
+  } else {
+    // Simulated blips
+    for (const b of radarBlips) {
+      const bAngle = ((b.angle + t*0.01) % (Math.PI*2));
+      const bx = cx + Math.cos(bAngle) * b.dist * (R-12) + Math.sin(t*b.wobble + b.wPhase)*3;
+      const by2 = cy + Math.sin(bAngle) * b.dist * (R-12) + Math.cos(t*b.wobble + b.wPhase)*3;
+      const color = b.type === 'friend' ? P : A;
+
+      let freshness = 0;
+      if (cfg.sweep) {
+        const diff = ((sweepAngle - bAngle) + Math.PI*4) % (Math.PI*2);
+        freshness = diff < sweepSpan*2.5 ? 1 - diff/(sweepSpan*2.5)
+                  : Math.max(0, 0.4 - (diff - sweepSpan*2.5)/(Math.PI*2) * 1.5);
+        if (diff < sweepSpan * 0.5) triggerRadarBlipSound(`sim-${b.id}`);
+      } else {
+        freshness = 0.8;
+      }
+      if (freshness < 0.05) continue;
+
+      glow(color, freshness*2);
+      ctx.fillStyle = rgba(color, freshness);
+      if (b.type === 'friend') {
+        const ts = 5;
+        ctx.beginPath();
+        ctx.moveTo(bx, by2 - ts);
+        ctx.lineTo(bx + ts*0.87, by2 + ts*0.5);
+        ctx.lineTo(bx - ts*0.87, by2 + ts*0.5);
+        ctx.closePath();
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(bx, by2, 4, 0, Math.PI*2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // Center
+  glow(P, 2);
+  ctx.fillStyle = P;
+  ctx.strokeStyle = P;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 5, 0, Math.PI*2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(cx, cy, 10, 0, Math.PI*2);
+  ctx.stroke();
+
+  // ── Side UI ──
+  // Left side: bars + readouts
+  const sX = cx - R - 70, sY = cy - R;
+  glow(P, 0.5);
+  ctx.strokeStyle = P;
+  ctx.lineWidth = 1.5;
+  ctx.font = 'bold 13px Courier New';
+  ctx.fillStyle = P;
+  ctx.textAlign = 'left';
+
+  // Range readout box top
+  const rRange = Math.floor(248 + Math.sin(t*0.08)*52);
+  ctx.strokeRect(sX, sY, 64, 28);
+  ctx.fillText(`${rRange}.${Math.floor(Math.abs(Math.sin(t*0.3))*9)}-`, sX+6, sY+18);
+
+  // Bars
+  for (let i=0;i<5;i++) {
+    const by2 = sY + 40 + i*48;
+    const pct = Math.max(0.08, 0.3 + 0.5*Math.sin(t*0.25+i*1.3)+0.2);
+    glow(P, 0.3);
+    ctx.strokeStyle = rgba(P, 0.7);
+    ctx.strokeRect(sX+18, by2, 22, 40);
+    ctx.fillStyle = rgba(P, 0.35);
+    ctx.fillRect(sX+19, by2 + 40*(1-pct), 20, 40*pct - 1);
+    // Labels
+    ctx.fillStyle = rgba(P, 0.5);
+    ctx.font = '8px Courier New';
+    ctx.fillText(`-${Math.floor(pct*100)}`, sX+2, by2+22);
+  }
+
+  // Bottom readout
+  ctx.strokeStyle = P;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(sX, cy+R-28, 64, 28);
+  ctx.fillStyle = P;
+  ctx.font = 'bold 13px Courier New';
+  const rRange2 = Math.floor(74 + Math.cos(t*0.07)*18);
+  ctx.fillText(`${rRange2}.${Math.floor(Math.abs(Math.cos(t*0.25))*9)}+`, sX+6, cy+R-9);
+
+  // Right side: text panel
+  const rtX = cx + R + 16;
+  const rtW = 110, rtH = R*2;
+  glow(P, 0.6);
+  ctx.strokeStyle = P;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(rtX, cy-R, rtW, rtH);
+  ctx.strokeRect(rtX+4, cy-R+4, rtW-8, rtH-8);
+
+  const totalContacts = isLiveMode ? live.aircraft.length : radarBlips.length;
+  const airborne = isLiveMode ? live.aircraft.filter(a=>!a.onGround).length : radarBlips.filter(b=>b.type==='friend').length;
+  const grounded = isLiveMode ? live.aircraft.filter(a=>a.onGround).length  : radarBlips.filter(b=>b.type==='foe').length;
+  const rangeLabel = isLiveMode ? `${live.rangeKm} KM` : `${rRange} KM`;
+  const sectorLabel = isLiveMode && live.lat ? `${live.lat.toFixed(2)}° ${live.lon.toFixed(2)}°` : 'SECTOR 7G';
+  const statusLines = isLiveMode ? [live.status.toUpperCase(), 'LIVE FEED'] : ['ACTIVE', 'SCANNING'];
+
+  const textLines = [
+    'NAVIGATION',
+    '─────────',
+    sectorLabel,
+    `${Math.floor(179+Math.sin(t*0.05)*5)}.${Math.floor(Math.abs(Math.sin(t))*9)} TKU`,
+    '',
+    'CONTACTS',
+    '─────────',
+    isLiveMode ? `AIRBORNE: ${airborne}` : `FRIENDLY: ${airborne}`,
+    isLiveMode ? `GROUND:   ${grounded}` : `HOSTILE:  ${grounded}`,
+    `TOTAL:    ${totalContacts}`,
+    '',
+    'RANGE',
+    '─────────',
+    rangeLabel,
+    '',
+    'STATUS',
+    '─────────',
+    ...statusLines,
+  ];
+  ctx.font = '9px Courier New';
+  ctx.fillStyle = P;
+  ctx.textAlign = 'left';
+  textLines.forEach((line,i) => {
+    ctx.fillStyle = line.startsWith('─') ? rgba(P,0.4)
+                  : i===0 ? P : rgba(P, 0.75);
+    ctx.fillText(line, rtX+10, cy-R+18+i*17);
+  });
+
+  // Top: range indicator
+  glow(P, 0.7);
+  ctx.strokeStyle = P;
+  ctx.lineWidth = 1.5;
+  const topBox = {x: cx-70, y: cy-R-50, w: 140, h: 34};
+  ctx.strokeRect(topBox.x, topBox.y, topBox.w, topBox.h);
+  ctx.font = 'bold 13px Courier New';
+  ctx.fillStyle = P;
+  ctx.textAlign = 'center';
+  ctx.fillText(`RANGE  ${rangeLabel}`, cx, topBox.y+22);
+
+  // Bottom: contact count
+  const botBox = {x: cx-70, y: cy+R+16, w: 140, h: 34};
+  ctx.strokeRect(botBox.x, botBox.y, botBox.w, botBox.h);
+  ctx.fillText(`CONTACTS: ${totalContacts}`, cx, botBox.y+22);
+
+  noGlow();
+}
+
+// ─── CONTROL PANEL ───────────────────────────────────────────
+const panelStatuses = [
+  {name:'SHIELDS', val:0.85}, {name:'WEAPONS', val:0.72},
+  {name:'ENGINES', val:0.91}, {name:'LIFE SUP', val:0.67},
+  {name:'COMMS',   val:0.45}, {name:'NAV SYS', val:0.88},
+  {name:'POWER',   val:0.99}, {name:'SENSORS', val:0.33},
+];
+const panelBtnLabels = [
+  'FIRE','LOCK','AUTO','SCAN','COMM',
+  'JUMP','SHLD','REPR','EMRG','NAV',
+  'MAP','DATA','LOG','SYS','CONF'
+];
+
+function drawPanel(t) {
+  const W = canvas.width, H = canvas.height;
+  const P = cfg.primary, A = cfg.accent;
+  const pad = 18;
+  const fw = W-pad*2, fh = H-pad*2;
+  const fx = pad, fy = pad;
+
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = rgba(cfg.bg);
+  ctx.fillRect(0,0,W,H);
+
+  // ── Outer frame ──
+  glow(P, 0.8);
+  ctx.strokeStyle = P;
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(fx, fy, fw, fh);
+  ctx.strokeStyle = rgba(P,0.25);
+  ctx.lineWidth = 1;
+  ctx.strokeRect(fx+5, fy+5, fw-10, fh-10);
+
+  // ── Header ──
+  const hH = 38;
+  glow(P, 0.5);
+  ctx.strokeStyle = rgba(P, 0.6);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(fx, fy+hH); ctx.lineTo(fx+fw, fy+hH); ctx.stroke();
+
+  ctx.font = 'bold 12px Courier New';
+  ctx.fillStyle = P;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('IMPERIAL COMMAND INTERFACE  v2.7', fx+fw/2, fy+hH/2);
+
+  // Status indicator lights (header right)
+  const litColors = [P,P,A,P];
+  litColors.forEach((c,i) => {
+    const lx = fx + fw - 20 - i*24, ly = fy+hH/2;
+    glow(c, 1);
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.arc(lx, ly, 5, 0, Math.PI*2);
+    ctx.fill();
+  });
+
+  const bodyY = fy+hH+8;
+  const bodyH = fh - hH - 46;
+
+  // ── Left column: status bars ──
+  if (cfg.panelBars) {
+    const lw = Math.min(fw*0.22, 160);
+    const lx = fx+8, ly = bodyY;
+    ctx.font = '9px Courier New';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+
+    panelStatuses.forEach(({name,val},i) => {
+      const sy = ly + i * (bodyH/8);
+      const bh = bodyH/8 - 5;
+      const live = Math.max(0.05, Math.min(0.99, val + Math.sin(t*0.4+i)*0.06));
+      const isAlert = live < 0.5;
+      const c = isAlert ? A : P;
+
+      glow(c, 0.35);
+      ctx.fillStyle = rgba(c, 0.8);
+      ctx.fillText(name, lx, sy+10);
+
+      ctx.strokeStyle = rgba(c,0.5);
+      ctx.lineWidth = 1;
+      ctx.strokeRect(lx, sy+13, lw-20, bh-13);
+
+      // Fill bar with segments
+      const segments = 10;
+      const filledSeg = Math.floor(live * segments);
+      for (let s=0;s<segments;s++) {
+        ctx.fillStyle = s < filledSeg ? rgba(c, isAlert ? 0.7 : 0.45) : rgba(c, 0.07);
+        ctx.fillRect(lx+1 + s*((lw-22)/segments), sy+14, (lw-22)/segments - 1, bh-15);
+      }
+
+      // Value
+      ctx.fillStyle = c;
+      ctx.fillText(`${Math.floor(live*100)}%`, lw-8, sy+10);
+    });
+  }
+
+  // ── Center: main display ──
+  if (cfg.center) {
+    const lw = cfg.panelBars ? Math.min(fw*0.22, 160) : 0;
+    const rw = cfg.buttons ? Math.min(fw*0.32, 200) : 0;
+    const mdx = fx + lw + 14;
+    const mdw = fw - lw - rw - 28;
+    const mdy = bodyY, mdh = bodyH;
+
+    glow(P, 0.8);
+    ctx.strokeStyle = P;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(mdx, mdy, mdw, mdh);
+
+    // Grid
+    const gs = 26;
+    ctx.strokeStyle = rgba(P, 0.12);
+    ctx.lineWidth = 0.5;
+    for (let gx=mdx;gx<=mdx+mdw;gx+=gs) {
+      ctx.beginPath(); ctx.moveTo(gx,mdy); ctx.lineTo(gx,mdy+mdh); ctx.stroke();
+    }
+    for (let gy=mdy;gy<=mdy+mdh;gy+=gs) {
+      ctx.beginPath(); ctx.moveTo(mdx,gy); ctx.lineTo(mdx+mdw,gy); ctx.stroke();
+    }
+
+    const mcx = mdx+mdw/2, mcy = mdy+mdh/2;
+
+    // Schematic shape (parametric)
+    const shapeR = Math.min(mdw, mdh) * 0.28;
+    const n = Math.max(3, cfg.shapePoints);
+    const rotOff = (cfg.shapeAngle * Math.PI) / 180;
+
+    function polygonPoints(cx2, cy2, r, sides, rot) {
+      const pts = [];
+      for (let i = 0; i < sides; i++) {
+        const a = rot + (i / sides) * Math.PI * 2 - Math.PI/2;
+        pts.push([cx2 + Math.cos(a)*r, cy2 + Math.sin(a)*r]);
+      }
+      return pts;
+    }
+
+    function starPoints(cx2, cy2, rOuter, rInner, points, rot) {
+      const pts = [];
+      for (let i = 0; i < points * 2; i++) {
+        const a = rot + (i / (points*2)) * Math.PI*2 - Math.PI/2;
+        const r2 = i % 2 === 0 ? rOuter : rInner;
+        pts.push([cx2 + Math.cos(a)*r2, cy2 + Math.sin(a)*r2]);
+      }
+      return pts;
+    }
+
+    function drawShape(pts) {
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.closePath();
+      ctx.stroke();
+    }
+
+    glow(P, 0.9);
+    ctx.strokeStyle = P;
+    ctx.lineWidth = 2;
+
+    let outerPts;
+    if (cfg.shapeType === 'star') {
+      outerPts = starPoints(mcx, mcy, shapeR, shapeR * 0.45, n, rotOff);
+    } else if (cfg.shapeType === 'burst') {
+      outerPts = starPoints(mcx, mcy, shapeR, shapeR * 0.7, n, rotOff);
+    } else if (cfg.shapeType === 'cross') {
+      // Cross: n arms, each arm is a thin rectangle spike
+      const armW = shapeR * 0.18;
+      outerPts = [];
+      for (let i = 0; i < n; i++) {
+        const a = rotOff + (i / n) * Math.PI*2 - Math.PI/2;
+        const perp = a + Math.PI/2;
+        outerPts.push([mcx + Math.cos(perp)*armW, mcy + Math.sin(perp)*armW]);
+        outerPts.push([mcx + Math.cos(a)*shapeR + Math.cos(perp)*armW, mcy + Math.sin(a)*shapeR + Math.sin(perp)*armW]);
+        outerPts.push([mcx + Math.cos(a)*shapeR - Math.cos(perp)*armW, mcy + Math.sin(a)*shapeR - Math.sin(perp)*armW]);
+        outerPts.push([mcx - Math.cos(perp)*armW, mcy - Math.sin(perp)*armW]);
+      }
+    } else {
+      // polygon (default)
+      outerPts = polygonPoints(mcx, mcy, shapeR, n, rotOff);
+    }
+    drawShape(outerPts);
+
+    // Inner echo shape (smaller, dimmer)
+    ctx.strokeStyle = rgba(P, 0.3);
+    ctx.lineWidth = 1;
+    let innerPts;
+    if (cfg.shapeType === 'star') {
+      innerPts = starPoints(mcx, mcy, shapeR*0.6, shapeR*0.6*0.45, n, rotOff);
+    } else if (cfg.shapeType === 'burst') {
+      innerPts = starPoints(mcx, mcy, shapeR*0.6, shapeR*0.6*0.7, n, rotOff);
+    } else if (cfg.shapeType === 'cross') {
+      const armW2 = shapeR*0.6*0.18;
+      innerPts = [];
+      for (let i=0;i<n;i++) {
+        const a = rotOff+(i/n)*Math.PI*2-Math.PI/2, perp=a+Math.PI/2;
+        innerPts.push([mcx+Math.cos(perp)*armW2, mcy+Math.sin(perp)*armW2]);
+        innerPts.push([mcx+Math.cos(a)*shapeR*0.6+Math.cos(perp)*armW2, mcy+Math.sin(a)*shapeR*0.6+Math.sin(perp)*armW2]);
+        innerPts.push([mcx+Math.cos(a)*shapeR*0.6-Math.cos(perp)*armW2, mcy+Math.sin(a)*shapeR*0.6-Math.sin(perp)*armW2]);
+        innerPts.push([mcx-Math.cos(perp)*armW2, mcy-Math.sin(perp)*armW2]);
+      }
+    } else {
+      innerPts = polygonPoints(mcx, mcy, shapeR*0.55, n, rotOff);
+    }
+    drawShape(innerPts);
+
+    // Spoke lines from center to outer vertices (every other vertex for polygons)
+    ctx.strokeStyle = rgba(P, 0.2);
+    ctx.lineWidth = 0.7;
+    const spokeStep = cfg.shapeType === 'polygon' ? 1 : 2;
+    for (let i = 0; i < outerPts.length; i += spokeStep) {
+      ctx.beginPath();
+      ctx.moveTo(mcx, mcy);
+      ctx.lineTo(outerPts[i][0], outerPts[i][1]);
+      ctx.stroke();
+    }
+
+    // Engine glows — positioned relative to shape vertices
+    const engineAngles = [Math.PI*0.5, Math.PI*1.17, Math.PI*-0.17].map(a => a + rotOff);
+    engineAngles.forEach((a, i) => {
+      const ex = mcx + Math.cos(a) * shapeR * 0.7;
+      const ey = mcy + Math.sin(a) * shapeR * 0.7;
+      const er = 6 + Math.sin(t*1.8+i*1.2)*2.5;
+      glow(P, 2);
+      ctx.fillStyle = rgba(P, 0.7+0.2*Math.sin(t*2+i));
+      ctx.beginPath();
+      ctx.arc(ex, ey, er, 0, Math.PI*2);
+      ctx.fill();
+    });
+
+    // Orbit ring
+    const orR = mdh*0.18;
+    glow(A, 0.4);
+    ctx.strokeStyle = rgba(A, 0.5);
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4,6]);
+    ctx.beginPath();
+    ctx.arc(mcx, mcy, orR, 0, Math.PI*2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Orbiting object
+    const oa = t * cfg.speed * 1.2;
+    const ox = mcx + Math.cos(oa)*orR, oy = mcy + Math.sin(oa)*orR;
+    glow(A, 1.5);
+    ctx.fillStyle = A;
+    ctx.beginPath();
+    ctx.arc(ox, oy, 5, 0, Math.PI*2);
+    ctx.fill();
+
+    // Sub-display top of main area
+    glow(P, 0.5);
+    ctx.strokeStyle = rgba(P,0.6);
+    ctx.lineWidth = 1;
+    ctx.strokeRect(mdx+8, mdy+6, mdw-16, 22);
+    ctx.font = '9px Courier New';
+    ctx.fillStyle = rgba(P,0.8);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`VESSEL: EXECUTOR-CLASS  |  SECTOR: ${Math.floor(t*0.3)%9+1}G  |  CYCLE: ${String(Math.floor(t*8)%9999).padStart(4,'0')}`, mdx+mdw/2, mdy+17);
+  }
+
+  // ── Right column: button grid ──
+  if (cfg.buttons) {
+    const rw2 = Math.min(fw*0.32, 200);
+    const rx = fx + fw - rw2 - 8, ry = bodyY;
+    const cols = 3, rows = 5;
+    const bw = (rw2-8)/cols - 4, bh = bodyH/rows - 6;
+
+    panelBtnLabels.slice(0, cols*rows).forEach((label,i) => {
+      const col = i%cols, row = Math.floor(i/cols);
+      const bx = rx + col*(bw+4), by2 = ry + row*(bh+6);
+      const isActive = [0,5,9].includes(i);
+      const isAlert = [4,8].includes(i);
+      const bc = isAlert ? A : P;
+
+      glow(bc, isActive ? 0.8 : 0.25);
+      ctx.strokeStyle = rgba(bc, isActive ? 1 : 0.6);
+      ctx.lineWidth = isActive ? 2 : 1;
+      ctx.strokeRect(bx, by2, bw, bh);
+
+      if (isActive) {
+        ctx.fillStyle = rgba(bc, 0.12);
+        ctx.fillRect(bx, by2, bw, bh);
+      }
+
+      // Corner decor
+      const cl = 5;
+      ctx.strokeStyle = rgba(bc, 0.5);
+      ctx.lineWidth = 1;
+      [[bx,by2,1,1],[bx+bw,by2,-1,1],[bx+bw,by2+bh,-1,-1],[bx,by2+bh,1,-1]].forEach(([px2,py2,sx,sy]) => {
+        ctx.beginPath();
+        ctx.moveTo(px2, py2+sy*cl); ctx.lineTo(px2,py2); ctx.lineTo(px2+sx*cl,py2);
+        ctx.stroke();
+      });
+
+      // Indicator light
+      glow(bc, isActive ? 1.5 : 0.2);
+      ctx.fillStyle = isActive ? rgba(bc,1) : rgba(bc, 0.25);
+      ctx.beginPath();
+      ctx.arc(bx+bw/2, by2+13, 4, 0, Math.PI*2);
+      ctx.fill();
+
+      // Label
+      ctx.font = '8px Courier New';
+      ctx.fillStyle = rgba(bc, isActive ? 1 : 0.7);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, bx+bw/2, by2+bh-12);
+    });
+  }
+
+  // ── Bottom status bar ──
+  const bsY = fy+fh-36;
+  glow(P, 0.4);
+  ctx.strokeStyle = rgba(P, 0.5);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(fx, bsY); ctx.lineTo(fx+fw, bsY); ctx.stroke();
+  ctx.font = '9px Courier New';
+  ctx.fillStyle = rgba(P, 0.7);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(
+    `SYSTEM NOMINAL  ·  SECTOR 7G  ·  CYCLE: ${String(Math.floor(t*8)%9999).padStart(4,'0')}  ·  STATUS: OPERATIONAL  ·  CREW: ${Math.floor(37000+Math.sin(t*0.01)*200)}`,
+    fx+12, bsY+18
+  );
+
+  noGlow();
+}
+
+// ─── NAV MAP ─────────────────────────────────────────────────
+function drawNavMap(t) {
+  const W = canvas.width, H = canvas.height;
+  const P = cfg.primary, A = cfg.accent;
+  const pad = 16;
+  const fw = W-pad*2, fh = H-pad*2;
+  const fx = pad, fy = pad;
+
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = rgba(cfg.bg);
+  ctx.fillRect(0,0,W,H);
+
+  // ── Outer frame (tabbed top like reference) ──
+  glow(P, 0.8);
+  ctx.strokeStyle = P;
+  ctx.lineWidth = 2;
+  const tabW = 140, tabH = 20;
+  ctx.beginPath();
+  ctx.moveTo(fx, fy);
+  ctx.lineTo(fx, fy+fh);
+  ctx.lineTo(fx+fw, fy+fh);
+  ctx.lineTo(fx+fw, fy);
+  ctx.moveTo(fx + fw*0.35, fy);
+  ctx.lineTo(fx + fw*0.35 + 15, fy - tabH);
+  ctx.lineTo(fx + fw*0.65 - 15, fy - tabH);
+  ctx.lineTo(fx + fw*0.65, fy);
+  ctx.stroke();
+
+  // Frame inner
+  ctx.strokeStyle = rgba(P, 0.2);
+  ctx.lineWidth = 0.8;
+  ctx.strokeRect(fx+5, fy+5, fw-10, fh-10);
+
+  // ── Grid ──
+  const gs = 28;
+  ctx.strokeStyle = rgba(P, 0.18);
+  ctx.lineWidth = 0.6;
+  for (let gx=fx;gx<=fx+fw;gx+=gs) {
+    ctx.beginPath(); ctx.moveTo(gx,fy); ctx.lineTo(gx,fy+fh); ctx.stroke();
+  }
+  for (let gy=fy;gy<=fy+fh;gy+=gs) {
+    ctx.beginPath(); ctx.moveTo(fx,gy); ctx.lineTo(fx+fw,gy); ctx.stroke();
+  }
+
+  // ── Nav paths ──
+  if (cfg.paths) {
+    const pathDefs = [
+      {pts:[[0.05,0.5],[0.22,0.18],[0.55,0.38],[0.88,0.72]], dash:[6,4]},
+      {pts:[[0.08,0.28],[0.38,0.62],[0.72,0.3],[0.95,0.52]], dash:[4,4]},
+      {pts:[[0.18,0.08],[0.5,0.55],[0.82,0.18]], dash:[3,6], alpha:0.4},
+      {pts:[[0.12,0.82],[0.42,0.42],[0.78,0.68],[0.94,0.22]], dash:[5,5], alpha:0.35},
+    ];
+    pathDefs.forEach(pd => {
+      glow(P, 0.4);
+      ctx.strokeStyle = rgba(P, pd.alpha || 0.65);
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash(pd.dash);
+      const pts = pd.pts.map(([px2,py2]) => [fx+px2*fw, fy+py2*fh]);
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i=1;i<pts.length-1;i++) {
+        const mx=(pts[i][0]+pts[i+1][0])/2, my=(pts[i][1]+pts[i+1][1])/2;
+        ctx.quadraticCurveTo(pts[i][0],pts[i][1],mx,my);
+      }
+      ctx.lineTo(pts[pts.length-1][0], pts[pts.length-1][1]);
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
+  }
+
+  // ── Orbital rings ──
+  const orbitDefs = [
+    {cx:0.65,cy:0.55,rx:0.13,ry:0.2,color:A,alpha:0.55,dash:[3,3]},
+    {cx:0.65,cy:0.55,rx:0.055,ry:0.085,color:A,alpha:0.35,dash:[2,4]},
+    {cx:0.32,cy:0.38,rx:0.1,ry:0.14,color:P,alpha:0.35,dash:[4,4]},
+    {cx:0.65,cy:0.55,rx:0.22,ry:0.33,color:A,alpha:0.2,dash:[5,5]},
+  ];
+  orbitDefs.forEach(od => {
+    glow(od.color, 0.3);
+    ctx.strokeStyle = rgba(od.color, od.alpha);
+    ctx.lineWidth = 1;
+    ctx.setLineDash(od.dash);
+    ctx.beginPath();
+    ctx.ellipse(fx+od.cx*fw, fy+od.cy*fh, od.rx*fw, od.ry*fh, 0, 0, Math.PI*2);
+    ctx.stroke();
+  });
+  ctx.setLineDash([]);
+
+  // ── Planets / objects ──
+  const planetDefs = [
+    {x:0.65,y:0.55,r:28,lines:5},
+    {x:0.32,y:0.38,r:18,lines:3},
+    {x:0.8,y:0.22,r:10,lines:2},
+  ];
+  planetDefs.forEach((pd,pi) => {
+    const px2=fx+pd.x*fw, py2=fy+pd.y*fh;
+    glow(P, 0.8);
+    ctx.strokeStyle = P;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(px2, py2, pd.r, 0, Math.PI*2);
+    ctx.stroke();
+    // Surface lines
+    ctx.strokeStyle = rgba(P, 0.4);
+    ctx.lineWidth = 0.8;
+    for (let li=0;li<pd.lines;li++) {
+      const startAngle = (li/pd.lines)*Math.PI + pi*0.4;
+      ctx.beginPath();
+      ctx.arc(px2-pd.r*0.2, py2-pd.r*0.1, pd.r*0.7, startAngle, startAngle+Math.PI*0.6);
+      ctx.stroke();
+    }
+  });
+
+  // Orbiting moon (animated)
+  const moonAngle = t * cfg.speed * 0.7;
+  const moonX = fx+0.65*fw + Math.cos(moonAngle)*0.13*fw;
+  const moonY = fy+0.55*fh + Math.sin(moonAngle)*0.2*fh;
+  glow(P, 1);
+  ctx.fillStyle = P;
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, 5, 0, Math.PI*2);
+  ctx.fill();
+
+  // ── Contact markers ──
+  const allMarkers = [
+    {x:0.14,y:0.28,type:'tri',c:P},{x:0.23,y:0.62,type:'dia',c:A},
+    {x:0.48,y:0.22,type:'cir',c:P},{x:0.78,y:0.72,type:'tri',c:P},
+    {x:0.44,y:0.77,type:'dia',c:A},{x:0.73,y:0.28,type:'cir',c:P},
+    {x:0.9, y:0.45,type:'tri',c:P},{x:0.55,y:0.1,type:'dia',c:A},
+    {x:0.15,y:0.68,type:'cir',c:P},{x:0.38,y:0.88,type:'tri',c:P},
+    {x:0.68,y:0.85,type:'dia',c:P},{x:0.85,y:0.6,type:'cir',c:A},
+    {x:0.25,y:0.4,type:'tri',c:P},{x:0.6,y:0.65,type:'cir',c:P},
+    {x:0.92,y:0.15,type:'dia',c:A},{x:0.07,y:0.88,type:'tri',c:P},
+    {x:0.45,y:0.5,type:'dia',c:A},{x:0.77,y:0.5,type:'cir',c:P},
+    {x:0.3,y:0.15,type:'tri',c:P},{x:0.55,y:0.85,type:'dia',c:A},
+  ];
+
+  allMarkers.slice(0, cfg.markers).forEach(m => {
+    const mx = fx+m.x*fw + Math.sin(t*0.15+m.x*10)*2;
+    const my = fy+m.y*fh + Math.cos(t*0.12+m.y*10)*2;
+    glow(m.c, 0.8);
+    ctx.strokeStyle = m.c;
+    ctx.fillStyle = m.c;
+    ctx.lineWidth = 1.5;
+    if (m.type==='tri') {
+      const ts=7;
+      ctx.beginPath();
+      ctx.moveTo(mx,my-ts); ctx.lineTo(mx+ts*0.87,my+ts*0.5); ctx.lineTo(mx-ts*0.87,my+ts*0.5);
+      ctx.closePath(); ctx.stroke();
+    } else if (m.type==='dia') {
+      const ds=6;
+      ctx.beginPath();
+      ctx.moveTo(mx,my-ds); ctx.lineTo(mx+ds,my); ctx.lineTo(mx,my+ds); ctx.lineTo(mx-ds,my);
+      ctx.closePath(); ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.arc(mx,my,5,0,Math.PI*2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(mx,my,2,0,Math.PI*2); ctx.fill();
+    }
+  });
+
+  // ── Moving ship ──
+  if (cfg.ship) {
+    const shipT = (t * cfg.speed * 0.15) % 1;
+    const shipX = fx + (0.06 + shipT*0.88)*fw;
+    const shipY = fy + (0.5 + Math.sin(t*cfg.speed*0.15)*0.28)*fh;
+
+    glow(P, 2);
+    ctx.strokeStyle = P;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(shipX-14, shipY); ctx.lineTo(shipX+14, shipY);
+    ctx.moveTo(shipX, shipY-10); ctx.lineTo(shipX, shipY+10);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(shipX, shipY, 16, 0, Math.PI*2);
+    ctx.stroke();
+
+    // Trail
+    ctx.strokeStyle = rgba(P, 0.2);
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2,4]);
+    ctx.beginPath();
+    ctx.moveTo(fx + 0.06*fw, fy + 0.5*fh);
+    ctx.lineTo(shipX, shipY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // ── Labels ──
+  glow(P, 0.8);
+  ctx.font = 'bold 12px Courier New';
+  ctx.fillStyle = P;
+  ctx.textAlign = 'center';
+  ctx.fillText('GALACTIC NAVIGATION SYSTEM', fx+fw/2, fy-tabH/2);
+
+  ctx.font = 'bold 13px Courier New';
+  ctx.fillText('NAVICOMP', fx+fw/2, fy+fh+14);
+
+  // Edge coordinates
+  ctx.font = '8px Courier New';
+  ctx.fillStyle = rgba(P, 0.5);
+  ctx.textAlign = 'right';
+  for (let i=1;i<=4;i++) {
+    ctx.fillText(`${(i*17).toFixed(1)}N`, fx+fw-3, fy+fh/5*i);
+  }
+  ctx.textAlign = 'left';
+  for (let i=1;i<=4;i++) {
+    ctx.fillText(`${(i*13).toFixed(1)}E`, fx+4, fy+fh/5*i);
+  }
+
+  noGlow();
+}
+
+// ─── BLOOM / EXPLOSION DRAW ──────────────────────────────────
+function drawBloom(t) {
+  if (!bloom.active) return;
+
+  if (bloom.startT === null) bloom.startT = t;
+
+  const elapsed = t - bloom.startT;
+  const progress = elapsed / bloom.duration; // 0 → 1
+
+  if (progress >= 1) {
+    bloom.active = false;
+    timer.remainingMs = timer.durationMs;
+    updateTimerDisplay();
+    return;
+  }
+
+  const W = canvas.width, H = canvas.height;
+  const cx = W/2, cy = H/2;
+  // Radius needed to fully cover all corners
+  const maxR = Math.sqrt(cx*cx + cy*cy) + 2;
+
+  const r = maxR * progress;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI*2);
+  ctx.fill();
+}
+
+// ─── MAIN LOOP ───────────────────────────────────────────────
+let lastT = 0;
+function loop(ts) {
+  const t = ts * 0.001;
+
+  // Tick timer
+  timerTick(ts);
+
+  // Flicker (suppress during bloom)
+  if (cfg.flicker && !bloom.active) {
+    canvas.style.opacity = Math.random() < 0.03
+      ? (0.6 + Math.random()*0.4).toFixed(2)
+      : '1';
+  } else {
+    canvas.style.opacity = '1';
+  }
+
+  drawStars(t);
+
+  if (!bloom.active) {
+    switch (cfg.mode) {
+      case 'hud':    drawHUD(t);    break;
+      case 'radar':  drawRadar(t);  break;
+      case 'panel':  drawPanel(t);  break;
+      case 'navmap': drawNavMap(t); break;
+    }
+  } else {
+    // Draw last HUD frame underneath bloom
+    drawHUD(t);
+  }
+
+  // Bloom overlays on top
+  drawBloom(t);
+
+  // Audio visualizer
+  drawAudioViz();
+
+  requestAnimationFrame(loop);
+}
+
+// ─── CONTROLS WIRING ────────────────────────────────────────
+function updateCSSVars() {
+  setCSSVar('--primary', cfg.primary);
+  setCSSVar('--accent', cfg.accent);
+  setCSSVar('--bg', cfg.bg);
+  document.getElementById('display').style.background = cfg.bg;
+}
+
+// Mode buttons
+document.querySelectorAll('.style-btn[data-mode]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.style-btn[data-mode]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    cfg.mode = btn.dataset.mode;
+    // Show/hide mode-specific sections
+    ['hud','radar','panel','navmap'].forEach(m => {
+      const el = document.getElementById(`section-${m}`);
+      if (el) el.style.display = m === cfg.mode ? 'block' : 'none';
+    });
+  });
+});
+
+// Colors
+document.getElementById('colorPrimary').addEventListener('input', e => {
+  cfg.primary = e.target.value;
+  updateCSSVars();
+  document.querySelectorAll('.preset-color').forEach(pc => pc.classList.remove('active'));
+});
+document.getElementById('colorAccent').addEventListener('input', e => { cfg.accent = e.target.value; });
+document.getElementById('colorBg').addEventListener('input', e => {
+  cfg.bg = e.target.value;
+  updateCSSVars();
+});
+
+document.querySelectorAll('.preset-color').forEach(pc => {
+  pc.addEventListener('click', () => {
+    document.querySelectorAll('.preset-color').forEach(p2 => p2.classList.remove('active'));
+    pc.classList.add('active');
+    cfg.primary = pc.dataset.color;
+    document.getElementById('colorPrimary').value = cfg.primary;
+    updateCSSVars();
+  });
+});
+
+// Sliders
+function bindSlider(id, key, valId, transform) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('input', e => {
+    cfg[key] = transform(e.target.value);
+    if (valId) document.getElementById(valId).textContent = e.target.value;
+  });
+}
+bindSlider('glowIntensity', 'glow', 'glowVal', v => v/100);
+bindSlider('animSpeed', 'speed', 'speedVal', v => v/100);
+bindSlider('numTargets', 'targets', 'targetsVal', v => parseInt(v));
+bindSlider('numContacts', 'contacts', 'contactsVal', v => parseInt(v));
+bindSlider('numMarkers', 'markers', 'markersVal', v => parseInt(v));
+bindSlider('shapePoints', 'shapePoints', 'shapePointsVal', v => parseInt(v));
+bindSlider('shapeAngle', 'shapeAngle', 'shapeAngleVal', v => parseInt(v));
+
+// Shape type buttons
+document.querySelectorAll('[data-shape]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-shape]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    cfg.shapeType = btn.dataset.shape;
+    if (btn.dataset.shape === 'star') {
+      cfg.shapePoints = 3;
+      document.getElementById('shapePoints').value = 3;
+      document.getElementById('shapePointsVal').textContent = 3;
+    }
+  });
+});
+
+// Toggles
+function bindToggle(id, key) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('click', () => {
+    cfg[key] = !cfg[key];
+    el.classList.toggle('on', cfg[key]);
+    if (key === 'scanlines') {
+      document.getElementById('scanlines').style.display = cfg.scanlines ? 'block' : 'none';
+    }
+  });
+}
+bindToggle('toggleStars', 'stars');
+bindToggle('toggleScanlines', 'scanlines');
+bindToggle('toggleFlicker', 'flicker');
+bindToggle('toggleCrosshair', 'crosshair');
+bindToggle('toggleGrid', 'grid');
+bindToggle('toggleBars', 'bars');
+bindToggle('toggleSweep', 'sweep');
+bindToggle('toggleSectors', 'sectors');
+bindToggle('togglePanelBars', 'panelBars');
+bindToggle('toggleButtons', 'buttons');
+bindToggle('toggleCenter', 'center');
+bindToggle('togglePaths', 'paths');
+bindToggle('toggleShip', 'ship');
+
+// ─── TIMER CONTROLS WIRING ───────────────────────────────────
+document.querySelectorAll('.timer-preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (timer.running || bloom.active) return;
+    document.querySelectorAll('.timer-preset-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('timerCustom').value = '';
+    timer.durationMs = parseInt(btn.dataset.secs) * 1000;
+    timer.remainingMs = timer.durationMs;
+    updateTimerDisplay();
+  });
+});
+
+document.getElementById('timerCustom').addEventListener('input', e => {
+  if (timer.running || bloom.active) return;
+  const val = parseFloat(e.target.value);
+  if (!isNaN(val) && val > 0) {
+    document.querySelectorAll('.timer-preset-btn').forEach(b => b.classList.remove('active'));
+    timer.durationMs = Math.round(val * 1000);
+    timer.remainingMs = timer.durationMs;
+    updateTimerDisplay();
+  }
+});
+
+document.getElementById('timerStartBtn').addEventListener('click', () => {
+  if (bloom.active) return;
+  if (timer.running) {
+    timerStop();
+  } else {
+    timerStart();
+  }
+});
+
+// Also draw countdown on HUD display (patch into timer display label)
+// The timerDisplay div updates via timerTick; color it red when < 5s
+const origTick = timerTick;
+// Patch timerDisplay color
+const timerDisplayEl = document.getElementById('timerDisplay');
+function patchTimerColor() {
+  if (timer.remainingMs < 5000 && timer.running) {
+    timerDisplayEl.style.color = '#ff4444';
+    timerDisplayEl.style.textShadow = '0 0 12px #ff4444';
+  } else {
+    timerDisplayEl.style.color = '';
+    timerDisplayEl.style.textShadow = '';
+  }
+}
+// Override updateTimerDisplay to also patch color
+const _origUpdate = updateTimerDisplay;
+// Re-define since we can't easily patch in strict mode
+// Instead hook via MutationObserver:
+new MutationObserver(() => patchTimerColor()).observe(timerDisplayEl, { childList: true });
+
+// ─── AUDIO SYSTEM ────────────────────────────────────────────
+const audioState = {
+  enabled: false,
+  volume: 0.6,
+  bpm: 60,
+  soundType: 'bloop',
+  ctx: null,
+  masterGain: null,
+  tickTimer: null,
+  vizCanvas: null,
+  vizCtx: null,
+  analyser: null,
+  vizBuf: null,
+  lastSweepAngle: 0,
+  triggeredBlips: new Set(),
+};
+
+function ensureAudio() {
+  if (!audioState.ctx) {
+    audioState.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    audioState.masterGain = audioState.ctx.createGain();
+    audioState.analyser = audioState.ctx.createAnalyser();
+    audioState.analyser.fftSize = 256;
+    audioState.vizBuf = new Uint8Array(audioState.analyser.frequencyBinCount);
+    audioState.masterGain.connect(audioState.analyser);
+    audioState.analyser.connect(audioState.ctx.destination);
+  }
+  if (audioState.ctx.state === 'suspended') audioState.ctx.resume();
+  return audioState.ctx;
+}
+
+function makeGain(ctx, vol) {
+  const g = ctx.createGain();
+  g.connect(audioState.masterGain);
+  g.gain.value = vol;
+  return g;
+}
+
+const sounds = {
+  ping(v) {
+    const ctx = ensureAudio(), now = ctx.currentTime;
+    const osc = ctx.createOscillator(), g = makeGain(ctx, v * 0.55);
+    osc.connect(g); osc.type = 'sine'; osc.frequency.value = 1100;
+    g.gain.setValueAtTime(v * 0.55, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 1.0);
+    osc.start(now); osc.stop(now + 1.0);
+  },
+  bloop(v) {
+    const ctx = ensureAudio(), now = ctx.currentTime;
+    const osc = ctx.createOscillator(), g = makeGain(ctx, v * 0.6);
+    osc.connect(g); osc.type = 'sine';
+    osc.frequency.setValueAtTime(700, now);
+    osc.frequency.exponentialRampToValueAtTime(120, now + 0.28);
+    g.gain.setValueAtTime(v * 0.6, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
+    osc.start(now); osc.stop(now + 0.32);
+  },
+  beep(v) {
+    const ctx = ensureAudio(), now = ctx.currentTime;
+    const osc = ctx.createOscillator(), g = makeGain(ctx, v * 0.18);
+    osc.connect(g); osc.type = 'square'; osc.frequency.value = 960;
+    g.gain.setValueAtTime(v * 0.18, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+    osc.start(now); osc.stop(now + 0.14);
+  },
+  chirp(v) {
+    const ctx = ensureAudio(), now = ctx.currentTime;
+    const osc = ctx.createOscillator(), g = makeGain(ctx, v * 0.45);
+    osc.connect(g); osc.type = 'sine';
+    osc.frequency.setValueAtTime(280, now);
+    osc.frequency.exponentialRampToValueAtTime(2200, now + 0.18);
+    g.gain.setValueAtTime(v * 0.45, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+    osc.start(now); osc.stop(now + 0.22);
+  },
+  blip(v) {
+    const ctx = ensureAudio(), now = ctx.currentTime;
+    [0, 0.11].forEach((offset, i) => {
+      const osc = ctx.createOscillator(), g = makeGain(ctx, v * 0.45);
+      osc.connect(g); osc.type = 'sine';
+      osc.frequency.value = 1400 + i * 280;
+      g.gain.setValueAtTime(v * 0.45, now + offset);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.08);
+      osc.start(now + offset); osc.stop(now + offset + 0.09);
+    });
+  },
+  static(v) {
+    const ctx = ensureAudio(), now = ctx.currentTime;
+    const len = Math.floor(ctx.sampleRate * 0.09);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random()*2-1) * (1 - i/len);
+    const src = ctx.createBufferSource(), g = makeGain(ctx, v * 0.35);
+    src.buffer = buf; src.connect(g);
+    src.start(now);
+  },
+};
+
+function playSound(type, vol) {
+  if (!audioState.enabled) return;
+  const fn = sounds[type || audioState.soundType];
+  if (fn) fn(vol ?? audioState.volume);
+}
+
+function restartTick() {
+  clearInterval(audioState.tickTimer);
+  if (!audioState.enabled) return;
+  const ms = Math.round(60000 / audioState.bpm);
+  audioState.tickTimer = setInterval(() => {
+    // Radar uses blip-triggered sounds; other modes use the tick
+    if (cfg.mode !== 'radar') playSound();
+  }, ms);
+}
+
+// Call this from drawRadar when sweep passes a blip
+function triggerRadarBlipSound(blipId) {
+  if (!audioState.enabled) return;
+  if (audioState.triggeredBlips.has(blipId)) return;
+  audioState.triggeredBlips.add(blipId);
+  // Auto-clear after sweep period so it re-triggers next revolution
+  setTimeout(() => audioState.triggeredBlips.delete(blipId),
+    Math.round(60000 / audioState.bpm) * 4);
+  playSound(audioState.soundType, audioState.volume * 0.7);
+}
+
+// Waveform visualizer
+function drawAudioViz() {
+  const vc = audioState.vizCanvas;
+  const vx = audioState.vizCtx;
+  if (!vc || !vx) return;
+  const W = vc.width, H = vc.height;
+  vx.clearRect(0, 0, W, H);
+  vx.fillStyle = '#000';
+  vx.fillRect(0, 0, W, H);
+  if (!audioState.analyser || !audioState.enabled) return;
+  audioState.analyser.getByteTimeDomainData(audioState.vizBuf);
+  vx.strokeStyle = cfg.primary;
+  vx.lineWidth = 1.5;
+  vx.shadowColor = cfg.primary;
+  vx.shadowBlur = 4;
+  vx.beginPath();
+  const step = W / audioState.vizBuf.length;
+  audioState.vizBuf.forEach((v, i) => {
+    const x = i * step;
+    const y = H/2 + (v - 128) / 128 * (H/2 - 2);
+    i === 0 ? vx.moveTo(x, y) : vx.lineTo(x, y);
+  });
+  vx.stroke();
+}
+
+// ─── AMBIENT PLAYER ──────────────────────────────────────────
+const ambient = {
+  el: new Audio(),
+  enabled: false,
+  volume: 0.4,
+  currentUrl: null,
+  fadeTimer: null,
+};
+ambient.el.loop = true;
+ambient.el.volume = 0;
+
+function ambFadeTo(targetVol, durationMs = 800) {
+  clearInterval(ambient.fadeTimer);
+  const startVol = ambient.el.volume;
+  const steps = 30;
+  const stepMs = durationMs / steps;
+  const delta = (targetVol - startVol) / steps;
+  let i = 0;
+  ambient.fadeTimer = setInterval(() => {
+    i++;
+    ambient.el.volume = Math.max(0, Math.min(1, startVol + delta * i));
+    if (i >= steps) {
+      clearInterval(ambient.fadeTimer);
+      if (targetVol === 0) { ambient.el.pause(); ambient.el.currentTime = 0; }
+    }
+  }, stepMs);
+}
+
+function ambPlay(url, name) {
+  const nowPlayingEl = document.getElementById('ambientNowPlaying');
+  const trackNameEl  = document.getElementById('ambTrackName');
+
+  // Toggle off if clicking the same track again
+  if (ambient.currentUrl === url && !ambient.el.paused) {
+    ambient.currentUrl = null;
+    document.querySelectorAll('.amb-track-btn').forEach(b => b.classList.remove('active'));
+    nowPlayingEl.classList.remove('playing');
+    trackNameEl.textContent = '-- SELECT TRACK --';
+    ambFadeTo(0);
+    return;
+  }
+
+  ambient.currentUrl = url;
+  trackNameEl.textContent = name;
+
+  if (!ambient.el.paused) {
+    // Fade out current, then swap
+    ambFadeTo(0, 500);
+    setTimeout(() => {
+      ambient.el.src = url;
+      if (ambient.enabled) {
+        ambient.el.play().catch(() => {});
+        ambFadeTo(ambient.volume);
+      }
+    }, 520);
+  } else {
+    ambient.el.src = url;
+    if (ambient.enabled) {
+      ambient.el.play().catch(() => {});
+      ambFadeTo(ambient.volume);
+    }
+  }
+
+  nowPlayingEl.classList.toggle('playing', ambient.enabled);
+}
+
+// ─── LIVE TRAFFIC CONTROLS ───────────────────────────────────
+document.getElementById('toggleLive').addEventListener('click', function() {
+  live.enabled = !live.enabled;
+  this.classList.toggle('on', live.enabled);
+  const inner = document.getElementById('liveControls');
+  inner.classList.toggle('disabled', !live.enabled);
+  if (live.enabled && live.lat) {
+    startLiveRefresh();
+  } else {
+    stopLiveRefresh();
+  }
+});
+
+document.getElementById('geolocateBtn').addEventListener('click', () => {
+  if (!navigator.geolocation) return;
+  document.getElementById('geolocateBtn').textContent = '⟳ LOCATING...';
+  navigator.geolocation.getCurrentPosition(pos => {
+    live.lat = pos.coords.latitude;
+    live.lon = pos.coords.longitude;
+    document.getElementById('latInput').value = live.lat.toFixed(4);
+    document.getElementById('lonInput').value = live.lon.toFixed(4);
+    document.getElementById('geolocateBtn').textContent = '✓ LOCATION SET';
+    if (live.enabled) startLiveRefresh();
+  }, () => {
+    document.getElementById('geolocateBtn').textContent = '✕ DENIED';
+  });
+});
+
+document.getElementById('citySearchBtn').addEventListener('click', async () => {
+  const q = document.getElementById('cityInput').value.trim();
+  if (!q) return;
+  setLiveStatus('fetching', '⟳ GEOCODING...');
+  try {
+    const result = await geocodeCity(q);
+    live.lat = result.lat;
+    live.lon = result.lon;
+    document.getElementById('latInput').value = result.lat.toFixed(4);
+    document.getElementById('lonInput').value = result.lon.toFixed(4);
+    setLiveStatus('live', `✓ ${result.name.split(',')[0]}`);
+    if (live.enabled) startLiveRefresh();
+  } catch(e) {
+    setLiveStatus('error', `✕ ${e.message}`);
+  }
+});
+document.getElementById('cityInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('citySearchBtn').click();
+});
+
+document.getElementById('latInput').addEventListener('change', e => {
+  live.lat = parseFloat(e.target.value) || null;
+});
+document.getElementById('lonInput').addEventListener('change', e => {
+  live.lon = parseFloat(e.target.value) || null;
+});
+
+document.querySelectorAll('.range-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.range-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    live.rangeKm = parseFloat(btn.dataset.km);
+    if (live.enabled && live.lat) fetchAircraft();
+  });
+});
+
+document.getElementById('fetchNowBtn').addEventListener('click', () => {
+  if (live.lat) fetchAircraft();
+});
+
+// ─── AUDIO CONTROLS WIRING ───────────────────────────────────
+document.getElementById('toggleAudio').addEventListener('click', function() {
+  audioState.enabled = !audioState.enabled;
+  this.classList.toggle('on', audioState.enabled);
+  if (audioState.enabled) {
+    ensureAudio();
+    restartTick();
+    playSound(); // preview
+  } else {
+    clearInterval(audioState.tickTimer);
+  }
+});
+
+document.getElementById('audioVolume').addEventListener('input', e => {
+  audioState.volume = e.target.value / 100;
+  document.getElementById('audioVolVal').textContent = e.target.value;
+  if (audioState.masterGain) audioState.masterGain.gain.value = 1; // controlled per-sound
+});
+
+document.getElementById('audioTempo').addEventListener('input', e => {
+  audioState.bpm = parseInt(e.target.value);
+  document.getElementById('audioTempoVal').textContent = e.target.value;
+  restartTick();
+});
+
+document.querySelectorAll('.sound-btn[data-sound]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.sound-btn[data-sound]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    audioState.soundType = btn.dataset.sound;
+    playSound(); // preview on click
+  });
+});
+
+// ─── AMBIENT CONTROLS WIRING ─────────────────────────────────
+document.getElementById('toggleAmbient').addEventListener('click', function() {
+  ambient.enabled = !ambient.enabled;
+  this.classList.toggle('on', ambient.enabled);
+  const nowPlaying = document.getElementById('ambientNowPlaying');
+
+  if (ambient.enabled && ambient.currentUrl) {
+    ambient.el.play().catch(() => {});
+    ambFadeTo(ambient.volume);
+    nowPlaying.classList.add('playing');
+  } else {
+    ambFadeTo(0);
+    nowPlaying.classList.remove('playing');
+  }
+});
+
+document.getElementById('ambVolume').addEventListener('input', e => {
+  ambient.volume = e.target.value / 100;
+  document.getElementById('ambVolVal').textContent = e.target.value;
+  if (ambient.enabled && !ambient.el.paused) {
+    ambient.el.volume = ambient.volume;
+  }
+});
+
+document.querySelectorAll('.amb-track-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.amb-track-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    ambPlay(btn.dataset.url, btn.textContent.trim());
+  });
+});
+
+// ─── INIT ────────────────────────────────────────────────────
+window.addEventListener('resize', resizeAll);
+resizeAll();
+updateCSSVars();
+
+// Audio visualizer canvas init
+const vizEl = document.getElementById('audioViz');
+vizEl.width  = vizEl.offsetWidth  || 236;
+vizEl.height = 32;
+audioState.vizCanvas = vizEl;
+audioState.vizCtx    = vizEl.getContext('2d');
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
